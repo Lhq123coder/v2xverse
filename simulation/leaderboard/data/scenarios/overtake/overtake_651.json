@@ -1,0 +1,169 @@
+{
+    "id": "overtake_00651",
+    "town_name": "Town01",
+    "relevant_roads": [
+        4
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    211.41909128661547,
+                    -133.46405209234257,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 110,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    239.8699301121396,
+                    -133.47676374821023,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 138.45084166526794,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.mercedes.sprinter",
+            "vclass": "van",
+            "waypoint": {
+                "coord": [
+                    279.64087165208736,
+                    -129.49453275553242,
+                    0.0
+                ],
+                "heading": 3.141145859908252,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 178.22,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.957595109939575,
+                0.9942164421081543,
+                1.2803276777267456
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.carlamotors.carlacola",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    268.1303851273072,
+                    -133.4893903417887,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 166.71129950117665,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.601919174194336,
+                1.3134948015213013,
+                1.2337223291397095
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.nissan.patrol_2021",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    284.35045543291636,
+                    -133.49663736719762,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 182.93137142574847,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.782914400100708,
+                1.0749834775924683,
+                1.0225735902786255
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.vespa.zx125",
+            "vclass": "motorcycle",
+            "waypoint": {
+                "coord": [
+                    295.4082218266759,
+                    -129.50157750843385,
+                    0.0
+                ],
+                "heading": 3.141145859908252,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 193.9873517483641,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                0.9023334980010986,
+                0.42784383893013,
+                0.6178141832351685
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                4
+            ]
+        ]
+    ]
+}

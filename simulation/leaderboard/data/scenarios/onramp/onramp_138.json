@@ -1,0 +1,351 @@
+{
+    "id": "onramp_00138",
+    "town_name": "Town06",
+    "relevant_roads": [
+        2,
+        8,
+        16,
+        25,
+        735
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    182.23143941532493,
+                    -52.22679377870329,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -6,
+                "s": 30.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0002",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    183.8838565131271,
+                    -54.79273882583327,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "shoulder",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -8,
+                "s": 31.650000000000002,
+                "lane_width": 0.6349999999999998,
+                "lane_change": null
+            },
+            "extent": [
+                35.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    192.74235685732037,
+                    -79.25697696811669,
+                    1.5609150353241282e-15
+                ],
+                "heading": 0.6632565113773525,
+                "lane_type": "driving",
+                "road_id": 2,
+                "section_id": 0,
+                "lane_id": 3,
+                "s": 3.5735506346723565,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.ford.mustang",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    153.19231585931576,
+                    -52.25414009940706,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -6,
+                "s": 0.9608635678947408,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.358762502670288,
+                0.947413444519043,
+                0.650469958782196
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.seat.leon",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    151.0055146524784,
+                    -108.81885323242155,
+                    0.0
+                ],
+                "heading": 0.5231257316210574,
+                "lane_type": "driving",
+                "road_id": 8,
+                "section_id": 0,
+                "lane_id": -3,
+                "s": 28.542258045681017,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.0964150428771973,
+                0.9080929160118103,
+                0.7369155883789062
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.yamaha.yzf",
+            "vclass": "motorcycle",
+            "waypoint": {
+                "coord": [
+                    176.9312438595176,
+                    -48.731783453438,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -5,
+                "s": 24.703098065518805,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.1047229766845703,
+                0.43351709842681885,
+                0.6255727410316467
+            ]
+        },
+        {
+            "id": 6,
+            "type_id": "vehicle.nissan.micra",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    204.11928923570184,
+                    -48.72286745884382,
+                    0.0
+                ],
+                "heading": -0.007300737894658259,
+                "lane_type": "driving",
+                "road_id": 25,
+                "section_id": 0,
+                "lane_id": -5,
+                "s": 4.1232050645000555,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.8166879415512085,
+                0.9225568771362305,
+                0.7506412863731384
+            ]
+        },
+        {
+            "id": 7,
+            "type_id": "vehicle.nissan.patrol",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    228.86379729233312,
+                    -48.86510024659284,
+                    0.0
+                ],
+                "heading": 6.283672172709647,
+                "lane_type": "driving",
+                "road_id": 735,
+                "section_id": 0,
+                "lane_id": -5,
+                "s": 10.059550618392677,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.3022549152374268,
+                0.9657964706420898,
+                0.9274230599403381
+            ]
+        },
+        {
+            "id": 8,
+            "type_id": "vehicle.nissan.patrol",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    210.0271334422777,
+                    -45.30006901545848,
+                    0.0
+                ],
+                "heading": -0.01665168815094659,
+                "lane_type": "driving",
+                "road_id": 25,
+                "section_id": 0,
+                "lane_id": -4,
+                "s": 10.0551255738239,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.3022549152374268,
+                0.9657964706420898,
+                0.9274230599403381
+            ]
+        },
+        {
+            "id": 9,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    229.1523908183128,
+                    -45.36495932552512,
+                    0.0
+                ],
+                "heading": 6.283672172709647,
+                "lane_type": "driving",
+                "road_id": 735,
+                "section_id": 0,
+                "lane_id": -4,
+                "s": 10.349848208066035,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 10,
+            "type_id": "vehicle.jeep.wrangler_rubicon",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    168.58186383185065,
+                    -41.739643011967765,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -3,
+                "s": 16.360306278613926,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.9331103563308716,
+                0.9525982737541199,
+                0.9389679431915283
+            ]
+        },
+        {
+            "id": 11,
+            "type_id": "vehicle.audi.a2",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    234.28788403730212,
+                    -41.86245861588276,
+                    0.0
+                ],
+                "heading": 6.283672172709647,
+                "lane_type": "driving",
+                "road_id": 735,
+                "section_id": 0,
+                "lane_id": -3,
+                "s": 15.48704606519891,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.852684736251831,
+                0.8943392634391785,
+                0.7745251059532166
+            ]
+        },
+        {
+            "id": 12,
+            "type_id": "vehicle.dodge.charger_2020",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    247.58982791180344,
+                    -41.85598235741577,
+                    0.0
+                ],
+                "heading": 6.283672172709647,
+                "lane_type": "driving",
+                "road_id": 735,
+                "section_id": 0,
+                "lane_id": -3,
+                "s": 28.788991516233807,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.5030298233032227,
+                1.0485419034957886,
+                0.7673624753952026
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                4,
+                7,
+                9,
+                12
+            ]
+        ]
+    ]
+}

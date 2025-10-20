@@ -1,0 +1,169 @@
+{
+    "id": "segrush_v2_00161",
+    "town_name": "Town03",
+    "relevant_roads": [
+        3
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    -88.64566310492202,
+                    102.90902982786832,
+                    -0.45167923235092444
+                ],
+                "heading": -1.5680690649520823,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": -2,
+                "s": 22.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "vehicle.mercedes.sprinter",
+            "vclass": "van",
+            "waypoint": {
+                "coord": [
+                    -84.98749513054649,
+                    44.91879093310903,
+                    -0.7522915994892047
+                ],
+                "heading": -1.5680690649520823,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 80.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.957595109939575,
+                0.9942164421081543,
+                1.2803276777267456
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.bh.crossbike",
+            "vclass": "bicycle",
+            "waypoint": {
+                "coord": [
+                    -84.72411177999922,
+                    40.01189588901471,
+                    -0.6544634519829178
+                ],
+                "heading": -1.5680690649520823,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 84.90759510993958,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                0.7436444163322449,
+                0.42962872982025146,
+                0.5397894978523254
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.harley-davidson.low_rider",
+            "vclass": "motorcycle",
+            "waypoint": {
+                "coord": [
+                    -88.69128344847397,
+                    119.63651441637559,
+                    -0.12395480829773865
+                ],
+                "heading": -1.5680690649520823,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": -2,
+                "s": 5.272453202143055,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.1778701543807983,
+                0.38183942437171936,
+                0.6382853388786316
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.ford.ambulance",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    -85.08249364040162,
+                    79.75163053510552,
+                    -0.9809694049581366
+                ],
+                "heading": -1.5680690649520823,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 45.16703085501769,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                3.18282151222229,
+                1.1755871772766113,
+                1.215687870979309
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.audi.a2",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    -77.96423959137881,
+                    36.40129243740241,
+                    -0.5627596341469643
+                ],
+                "heading": 1.5735235886377108,
+                "lane_type": "driving",
+                "road_id": 3,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 88.53662105243136,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.852684736251831,
+                0.8943392634391785,
+                0.7745251059532166
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                5
+            ]
+        ]
+    ]
+}

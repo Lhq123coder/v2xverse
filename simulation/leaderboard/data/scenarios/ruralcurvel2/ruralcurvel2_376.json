@@ -1,0 +1,169 @@
+{
+    "id": "ruralcurve_l2_00376",
+    "town_name": "Town07",
+    "relevant_roads": [
+        20
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    65.19490764024319,
+                    103.08061851288764,
+                    7.723423840153162
+                ],
+                "heading": 1.3779946872207325,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 103.0,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0001",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    57.791976057805854,
+                    91.22868168790194,
+                    6.656187981028295
+                ],
+                "heading": 4.534392801492035,
+                "lane_type": "shoulder",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 90.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                30.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    61.19868185876335,
+                    132.54564052945705,
+                    10.220814259760612
+                ],
+                "heading": 5.124396525884219,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 133.42071270123836,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.citroen.c3",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    60.53745794052745,
+                    76.92049885170063,
+                    5.53630041857553
+                ],
+                "heading": 1.420082848698716,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 76.35864960176286,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                1.9938424825668335,
+                0.9254241585731506,
+                0.8085547685623169
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    60.3931578922991,
+                    54.301775808825425,
+                    3.5932480049940976
+                ],
+                "heading": -4.385541385896072,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 52.69032815192743,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.mercedes.coupe",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    50.39316396054781,
+                    148.21351249263128,
+                    9.385733477962939
+                ],
+                "heading": -0.9886832329403061,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 152.79494470406217,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.5133883953094482,
+                1.0757731199264526,
+                0.8253258466720581
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                5
+            ]
+        ]
+    ]
+}

@@ -1,0 +1,117 @@
+{
+    "id": "ruralcurve_l2_01099",
+    "town_name": "Town07",
+    "relevant_roads": [
+        20
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    62.24154744212306,
+                    87.38981614238017,
+                    6.40990278276871
+                ],
+                "heading": 1.3988001479022418,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 87.0,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0001",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    57.791976057805854,
+                    91.22868168790194,
+                    6.656187981028295
+                ],
+                "heading": 4.534392801492035,
+                "lane_type": "shoulder",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 90.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                30.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.micro.microlino",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    57.40922735671392,
+                    139.18437658902118,
+                    8.905416718594683
+                ],
+                "heading": 5.337740247758122,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 141.42071270123836,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                1.1036475896835327,
+                0.7404598593711853,
+                0.6880123615264893
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.volkswagen.t2",
+            "vclass": "van",
+            "waypoint": {
+                "coord": [
+                    73.78461112488117,
+                    36.34195085093209,
+                    1.6983568168386416
+                ],
+                "heading": 2.157009387632262,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 29.60865858900582,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.2402184009552,
+                1.034657597541809,
+                1.0188959836959839
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            []
+        ]
+    ]
+}

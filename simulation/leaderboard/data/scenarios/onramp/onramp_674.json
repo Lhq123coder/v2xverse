@@ -1,0 +1,198 @@
+{
+    "id": "onramp_00674",
+    "town_name": "Town06",
+    "relevant_roads": [
+        2,
+        8,
+        16,
+        25,
+        735
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    188.23143675489538,
+                    -52.2211435444201,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -6,
+                "s": 36.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0002",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    183.8838565131271,
+                    -54.79273882583327,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "shoulder",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -8,
+                "s": 31.650000000000002,
+                "lane_width": 0.6349999999999998,
+                "lane_change": null
+            },
+            "extent": [
+                35.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.ford.mustang",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    191.1663740090305,
+                    -80.48834939833273,
+                    1.5609150353241282e-15
+                ],
+                "heading": 0.6632565113773525,
+                "lane_type": "driving",
+                "road_id": 2,
+                "section_id": 0,
+                "lane_id": 3,
+                "s": 5.5735506346723565,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.358762502670288,
+                0.947413444519043,
+                0.650469958782196
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.chevrolet.impala",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    169.71144212232437,
+                    -96.71608127725766,
+                    0.0
+                ],
+                "heading": 0.625403779414063,
+                "lane_type": "driving",
+                "road_id": 8,
+                "section_id": 0,
+                "lane_id": -3,
+                "s": 50.65277025774017,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.6787397861480713,
+                1.0166014432907104,
+                0.7053293585777283
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.mini.cooper_s",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    182.92418995557833,
+                    -48.72613985935406,
+                    0.0
+                ],
+                "heading": 0.0009417058530492017,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -5,
+                "s": 30.696046818882518,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.9029000997543335,
+                0.985137939453125,
+                0.7375151515007019
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.ford.mustang",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    214.08490763325557,
+                    -45.351344750374416,
+                    0.0
+                ],
+                "heading": -0.008619804812151237,
+                "lane_type": "driving",
+                "road_id": 25,
+                "section_id": 0,
+                "lane_id": -4,
+                "s": 14.071067243221577,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.358762502670288,
+                0.947413444519043,
+                0.650469958782196
+            ]
+        },
+        {
+            "id": 6,
+            "type_id": "vehicle.toyota.prius",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    231.81626795684767,
+                    -45.36366237546758,
+                    0.0
+                ],
+                "heading": 6.283672172709647,
+                "lane_type": "driving",
+                "road_id": 735,
+                "section_id": 0,
+                "lane_id": -4,
+                "s": 13.013725662321065,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.256761312484741,
+                1.0034072399139404,
+                0.7624167203903198
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                6
+            ]
+        ]
+    ]
+}

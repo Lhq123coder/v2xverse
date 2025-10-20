@@ -1,0 +1,119 @@
+{
+    "id": "overtake_00307",
+    "town_name": "Town01",
+    "relevant_roads": [
+        4
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    211.41909128661547,
+                    -133.46405209234257,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 110,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    223.86993170913632,
+                    -133.46961504954342,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 122.45084166526794,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.micro.microlino",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    271.64087245058573,
+                    -129.490958406199,
+                    0.0
+                ],
+                "heading": 3.141145859908252,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 170.22,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                1.1036475896835327,
+                0.7404598593711853,
+                0.6880123615264893
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    278.1458675781799,
+                    -133.4938651963631,
+                    0.0
+                ],
+                "heading": -0.00044679368154132426,
+                "lane_type": "driving",
+                "road_id": 4,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 176.72678295171778,
+                "lane_width": 4.0,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                3
+            ]
+        ]
+    ]
+}

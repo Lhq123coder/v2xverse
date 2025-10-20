@@ -1,0 +1,142 @@
+{
+    "id": "ruralcurve_l2_00473",
+    "town_name": "Town07",
+    "relevant_roads": [
+        20
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    64.81168889602156,
+                    101.11767597830412,
+                    7.5592337079801055
+                ],
+                "heading": 1.3779946872207325,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 101.0,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0001",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    57.791976057805854,
+                    91.22868168790194,
+                    6.656187981028295
+                ],
+                "heading": 4.534392801492035,
+                "lane_type": "shoulder",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 90.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                30.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.audi.a2",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    60.38554304192117,
+                    134.27880781293453,
+                    10.38500439193367
+                ],
+                "heading": 5.177732456352695,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 135.42071270123836,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                1.852684736251831,
+                0.8943392634391785,
+                0.7745251059532166
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.mercedes.coupe_2020",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    61.34052279194986,
+                    82.02978166681491,
+                    5.962261876175248
+                ],
+                "heading": 1.4097055756686718,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 81.54728611678503,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.3368194103240967,
+                1.0011461973190308,
+                0.7209736704826355
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.dodge.charger_2020",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    60.123879497198935,
+                    55.13751200245369,
+                    3.669312903227321
+                ],
+                "heading": -4.415832854938384,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 53.61687467730633,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.5030298233032227,
+                1.0485419034957886,
+                0.7673624753952026
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            []
+        ]
+    ]
+}

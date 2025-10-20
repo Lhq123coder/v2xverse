@@ -47,6 +47,8 @@ from srunner.scenariomanager.scenarioatomics.atomic_criteria import (CollisionTe
                                                                      ActorSpeedAboveThresholdTest)
 from srunner.tools.scenario_helper import get_location_in_distance_from_wp
 
+from leaderboard.utils.intersect_trace import looking_path, get_occludee_id
+
 from leaderboard.utils.route_parser import RouteParser, TRIGGER_THRESHOLD, TRIGGER_ANGLE_THRESHOLD
 from leaderboard.utils.route_manipulation import interpolate_trajectory
 from leaderboard.sensors.fixed_sensors import TrafficLightSensor
@@ -210,7 +212,7 @@ class RouteScenario(BasicScenario):
 
     category = "RouteScenario"
 
-    def __init__(self, world, config, debug_mode=0, criteria_enable=True, ego_vehicles_num=1,log_dir=None, scenario_parameter=None,trigger_distance=10):
+    def __init__(self, world, config, debug_mode=0, criteria_enable=True, ego_vehicles_num=1,log_dir=None, scenario_parameter=None, scenario_v2x_data=None, trigger_distance=10):
         """
         Setup all relevant parameters and create scenarios along route
 
@@ -245,6 +247,7 @@ class RouteScenario(BasicScenario):
         self.background_params = scenario_parameter.get('Background',{})
 
         self.route_scenario_dic = {}
+        self.scenario_v2x_data = scenario_v2x_data
 
         # update waypoints and scenarios along the routes
         self._update_route(world, config, debug_mode>0)
@@ -573,7 +576,15 @@ class RouteScenario(BasicScenario):
         # prepare route's trajectory (interpolate and add the GPS route)
         for i, tr in enumerate(trajectory):
             # tr is a list of waypoint, each a carla.Location object
-            gps, r = interpolate_trajectory(world, tr)
+
+            gps, r, grp= interpolate_trajectory(world, tr)
+            # 计算被遮挡actor最佳轨迹
+
+            if self.scenario_v2x_data is not None:
+                occludee_waypoint = get_occludee_id(self.scenario_v2x_data)
+                print(f"occludee_waypoints: {occludee_waypoint}")
+                self.conflict_point, self.occludee_trace, self.occludee_dest = looking_path(world, grp, occludee_waypoint, r)
+
             gps_route.append(gps)
             route.append(r)
             print('load scenarios for ego{}'.format(i))
@@ -598,7 +609,7 @@ class RouteScenario(BasicScenario):
 
         # Print route in debug mode
         if debug_mode:
-            [self._draw_waypoints(world, self.route[j], vertical_shift=1.0, persistency=50000.0) for j in range(self.ego_vehicles_num)]
+            [self._draw_waypoints(world, self.route[j], vertical_shift=0.5, persistency=50000.0) for j in range(self.ego_vehicles_num)]
 
     def _update_ego_vehicle(self, world) -> List:
         """
@@ -613,10 +624,11 @@ class RouteScenario(BasicScenario):
             # ego vehicle will float in the air at a height of 0.5m in the first frame
             elevate_transform.location.z += (0.5)
             print("ego id:{}".format(j))
-            print("transform:{}".format(elevate_transform))
-            ego_vehicle = CarlaDataProvider.request_new_actor('vehicle.lincoln.mkz2017',
+            print("ego_transform:{}".format(elevate_transform))
+            ego_vehicle = CarlaDataProvider.request_new_actor('vehicle.lincoln.mkz_2017',
                                                             elevate_transform,
                                                             rolename='hero_{}'.format(j))
+            print(f"ego_vehicle: {ego_vehicle.id}")
             ego_vehicles.append(ego_vehicle)
 
             # set the spectator location above the first ego vehicle
@@ -646,9 +658,11 @@ class RouteScenario(BasicScenario):
         """
         Draw a list of waypoints at a certain height given in vertical_shift.
         """
+        print(f"全局规划的waypoints_len: {len(waypoints)}")
         for w in waypoints:
             wp = w[0].location + carla.Location(z=vertical_shift)
 
+            # print(f"RoadOption: {w[1]}")
             size = 0.2
             if w[1] == RoadOption.LEFT:  # Yellow
                 color = carla.Color(255, 255, 0)
@@ -659,6 +673,7 @@ class RouteScenario(BasicScenario):
             elif w[1] == RoadOption.CHANGELANERIGHT:  # Dark Cyan
                 color = carla.Color(0, 64, 255)
             elif w[1] == RoadOption.STRAIGHT:  # Gray
+                # 表示在 路口 (junction) 内，车辆需要选择“直行”的出口
                 color = carla.Color(128, 128, 128)
             else:  # LANEFOLLOW
                 color = carla.Color(0, 255, 0) # Green
@@ -808,7 +823,7 @@ class RouteScenario(BasicScenario):
                 scenario_configuration.other_actors = list_of_actor_conf_instances
                 scenario_configuration.trigger_points = [egoactor_trigger_position]
                 scenario_configuration.subtype = definition['scenario_type']
-                scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz2017',
+                scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz_2017',
                                                                             ego_vehicles[j].get_transform(),
                                                                             'hero_{}'.format(j))
                 route_var_name = "ScenarioRouteNumber{}".format(scenario_number)
@@ -884,7 +899,7 @@ class RouteScenario(BasicScenario):
                 scenario_configuration.other_actors = list_of_actor_conf_instances
                 scenario_configuration.trigger_points = [egoactor_trigger_position]
                 scenario_configuration.subtype = definition['scenario_type']
-                scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz2017',
+                scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz_2017',
                                                                             ego_vehicles[j].get_transform(),
                                                                             'hero_{}'.format(j))
                 route_var_name = "ScenarioRouteNumber{}".format(scenario_number)

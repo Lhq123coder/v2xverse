@@ -1,0 +1,174 @@
+{
+    "id": "parkingexit_00374",
+    "town_name": "Town07",
+    "relevant_roads": [
+        0,
+        1,
+        37
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    -128.6955732532378,
+                    -49.01307963319234,
+                    0.0
+                ],
+                "heading": 3.1329194165850724,
+                "lane_type": "driving",
+                "road_id": 0,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 18.0,
+                "lane_width": 3.1,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0003",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    -147.47235540605865,
+                    -8.504194031648607,
+                    0.34699903658011066
+                ],
+                "heading": 1.5588313989935445,
+                "lane_type": "shoulder",
+                "road_id": 37,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 35.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                37.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "virtual.static.0003",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    -154.1718758274641,
+                    -8.42403092809643,
+                    0.34699903658011066
+                ],
+                "heading": -1.5827612545962486,
+                "lane_type": "shoulder",
+                "road_id": 37,
+                "section_id": 0,
+                "lane_id": -2,
+                "s": 35.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                37.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.audi.a2",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    -152.73094393911123,
+                    -38.443419917433424,
+                    0.07338248586923471
+                ],
+                "heading": -1.5827612545962486,
+                "lane_type": "driving",
+                "road_id": 37,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 65.0,
+                "lane_width": 3.1,
+                "lane_change": null
+            },
+            "extent": [
+                1.852684736251831,
+                0.8943392634391785,
+                0.7745251059532166
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.audi.etron",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    -175.99708223693884,
+                    -51.70292875004847,
+                    0.0
+                ],
+                "heading": 6.274512070174866,
+                "lane_type": "driving",
+                "road_id": 1,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 17.71640045949567,
+                "lane_width": 3.1,
+                "lane_change": null
+            },
+            "extent": [
+                2.427854299545288,
+                1.0163782835006714,
+                0.8246796727180481
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    -127.6426684673226,
+                    -52.12232855740521,
+                    0.0
+                ],
+                "heading": 6.274512070174866,
+                "lane_type": "driving",
+                "road_id": 0,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 16.92016790151341,
+                "lane_width": 3.1,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            3,
+            []
+        ],
+        [
+            2,
+            3,
+            []
+        ]
+    ]
+}

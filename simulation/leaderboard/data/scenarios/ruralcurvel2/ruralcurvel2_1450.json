@@ -1,0 +1,144 @@
+{
+    "id": "ruralcurve_l2_01450",
+    "town_name": "Town07",
+    "relevant_roads": [
+        20
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    60.036978847164605,
+                    73.60122615906944,
+                    5.2605718575573155
+                ],
+                "heading": 1.4212439652576885,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 73.0,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "virtual.static.0001",
+            "vclass": "static",
+            "waypoint": {
+                "coord": [
+                    57.791976057805854,
+                    91.22868168790194,
+                    6.656187981028295
+                ],
+                "heading": 4.534392801492035,
+                "lane_type": "shoulder",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 90.0,
+                "lane_width": 0.5,
+                "lane_change": null
+            },
+            "extent": [
+                30.0,
+                0.1,
+                5.0
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.carlamotors.firetruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    63.49661053475827,
+                    125.25507774653688,
+                    9.564053731068388
+                ],
+                "heading": 4.911052804010316,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 125.42071270123836,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                4.234020709991455,
+                1.4455441236495972,
+                1.9137061834335327
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.harley-davidson.low_rider",
+            "vclass": "motorcycle",
+            "waypoint": {
+                "coord": [
+                    75.64779708624334,
+                    32.94844457272168,
+                    1.4022575428373436
+                ],
+                "heading": 1.9888019189945476,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 26.00187333239601,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                1.1778701543807983,
+                0.38183942437171936,
+                0.6382853388786316
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.audi.tt",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    54.072244038252805,
+                    143.25679989179108,
+                    9.218760290433417
+                ],
+                "heading": -0.8758745285260652,
+                "lane_type": "driving",
+                "road_id": 20,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 146.79926950393508,
+                "lane_width": 3.2,
+                "lane_change": null
+            },
+            "extent": [
+                2.0906050205230713,
+                0.9970585703849792,
+                0.6926480531692505
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                4
+            ]
+        ]
+    ]
+}

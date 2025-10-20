@@ -39,6 +39,9 @@ WEATHERS = {
 }
 
 
+'''
+读取和理解定义好的路线文件（.xml）和场景标注文件（.json），并将这些静态的配置文件转换成程序可以理解和使用的对象结构。
+'''
 class RouteParser(object):
 
     """
@@ -51,6 +54,7 @@ class RouteParser(object):
         Return the annotations of which positions where the scenarios are going to happen.
         :param annotation_filename: the filename for the anotations file
         :return:
+        解析并返回一个包含所有可能场景触发位置的字典。
         """
         with open(annotation_filename, 'r') as f:
             annotation_dict = json.loads(f.read(), object_pairs_hook=OrderedDict)
@@ -62,9 +66,24 @@ class RouteParser(object):
 
         return final_dict  # the file has a current maps name that is an one element vec
 
+    # add
     @staticmethod
-    def parse_routes_file(route_filename, scenario_file, single_route=None):
+    def parse_sceario_v2x_file(scenarios_v2x):
         """
+        Return the annotations of which positions where the scenarios are going to happen.
+        :param annotation_filename: the filename for the anotations file
+        :return:
+        解析并返回一个包含所有可能场景触发位置的字典。
+        """
+        with open(scenarios_v2x, 'r') as f:
+            scenarios_v2x_dict = json.loads(f.read(), object_pairs_hook=OrderedDict)
+
+        return scenarios_v2x_dict
+
+    @staticmethod
+    def parse_routes_file(route_filename, scenario_file, scenarios_v2x=None, single_route=None):
+        """
+        解析XML文件，返回一个包含所有路线配置的列表。
         Returns a list of route elements.
         :param route_filename: the path to a set of routes.
         :param single_route: If set, only this route shall be returned
@@ -73,6 +92,7 @@ class RouteParser(object):
 
         list_route_descriptions = []
         tree = ET.parse(route_filename)
+        # 遍历XML树中的所有 "route" 标签。
         for route in tree.iter("route"):
 
             route_id = route.attrib['id']
@@ -84,13 +104,29 @@ class RouteParser(object):
             new_config.name = "RouteScenario_{}".format(route_id)
             new_config.weather = RouteParser.parse_weather(route) # default: parse_weather(route)
             new_config.scenario_file = scenario_file
+            waypoint_start = None
 
+            ########### 更改ego 的起点
+            if scenarios_v2x is not None:
+                waypoint_ego = scenarios_v2x['actor_list'][0]['waypoint']
+                x, y, z = waypoint_ego['coord']
+                z += 0.2 if waypoint_ego['lane_type'] == 'sidewalk' else 0.0
+                
+                waypoint_start = carla.Location(x, -y, z+0.3)
+                # waypoint_start = waypoint_start.previous(30)
+            #################################
+
+            # 初始化一个空列表，用于存储这条路线的所有航点（waypoint 的key的信息）。
             waypoint_list = []  # the list of waypoints that can be found on this route
             for waypoint in route.iter('waypoint'):
                 waypoint_list.append(carla.Location(x=float(waypoint.attrib['x']),
                                                     y=float(waypoint.attrib['y']),
                                                     z=float(waypoint.attrib['z'])))
+            if waypoint_start is not None:
+                waypoint_list[0] = waypoint_start
 
+            print(f"ego起点: {waypoint_list[0]}")
+            # 将解析出的航点列表赋值给配置对象的 'trajectory' 属性。
             new_config.trajectory = waypoint_list
 
             list_route_descriptions.append(new_config)
@@ -299,6 +335,7 @@ class RouteParser(object):
     @staticmethod
     def scan_route_for_scenarios(route_name, trajectory, world_annotations):
         """
+        扫描一条给定的路线，找出所有可能在这条路线上发生的场景。
         Just returns a plain list of possible scenarios that can happen in this route by matching
         the locations from the scenario into the route description
         Args:
@@ -324,9 +361,11 @@ class RouteParser(object):
                 continue
 
             scenarios = world_annotations[town_name]
+            # 遍历每一种场景类型（如 "Scenario4"）。
             for scenario in scenarios:  # For each existent scenario
                 scenario_name = scenario["scenario_type"]
                 print('load all the {}'.format(scenario_name))
+                # 遍历该场景类型下所有可能的事件配置（即不同的触发位置）。
                 for event in scenario["available_event_configurations"]:
                     waypoint = event['transform']  # trigger point of this scenario
                     RouteParser.convert_waypoint_float(waypoint)

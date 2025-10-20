@@ -408,7 +408,7 @@ def warp_image(det_pose, occ_map):
 class PnP_infer():
 	def __init__(self, config=None, ego_vehicles_num=1, perception_model=None, planning_model=None, perception_dataloader=None, device=None) -> None:
 		self.config = config
-		self._hic = DisplayInterface()
+		# self._hic = DisplayInterface()
 		self.ego_vehicles_num = ego_vehicles_num
 
 		self.memory_measurements = [[], [], [], [], []]
@@ -650,6 +650,7 @@ class PnP_infer():
 
 		predicted_waypoints = self.planning_model(planning_input) # [1, 10, 2]
 		predicted_waypoints = predicted_waypoints['future_waypoints']
+		# print(f"future_waypoints: {predicted_waypoints}")
 		# predicted_waypoints: N, T_f=10, 2
 
 		### output postprocess to generate the action, list of actions for N agents
@@ -747,6 +748,7 @@ class PnP_infer():
 			# get the data for current vehicle
 			pred_waypoints = np.around(pred_waypoints_total[ego_i].detach().cpu().numpy(), decimals=2)
 
+			# print(f"future_waypoints: {pred_waypoints}")
 			route_info = {
 				'speed': car_data_raw[ego_i]['measurements']["speed"],
 				'waypoints': pred_waypoints,
@@ -792,7 +794,7 @@ class PnP_infer():
 			# # route_info["is_junction_vehicle_present"] = self.is_junction_vehicle_present
 			# route_info["is_pedestrian_present"] = self.is_pedestrian_present
 			# route_info["should_brake"] = int(self.should_brake)
-
+			'''
 			route_info['speed'] = route_info['speed'].tolist()
 			route_info['target'] = route_info['target'].tolist()
 			route_info['steer'] = float(steer)
@@ -879,7 +881,7 @@ class PnP_infer():
 		
 		if SAVE_PATH is not None:
 			self.save(tick_data, step)
-		
+		'''
 		return control_all
 
 

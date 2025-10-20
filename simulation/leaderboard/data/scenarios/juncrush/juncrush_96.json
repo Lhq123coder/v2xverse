@@ -1,0 +1,173 @@
+{
+    "id": "juncrush_00096",
+    "town_name": "Town05",
+    "relevant_roads": [
+        16,
+        25,
+        1675
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    25.881885287289883,
+                    72.90355862999091,
+                    1.52587890625e-05
+                ],
+                "heading": -1.5975361586221077,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -2,
+                "s": 4.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "vehicle.ford.mustang",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    27.921039935818328,
+                    15.581062197665277,
+                    1.52587890625e-05
+                ],
+                "heading": -1.580708699884407,
+                "lane_type": "driving",
+                "road_id": 25,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 14.579999999999998,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.358762502670288,
+                0.947413444519043,
+                0.650469958782196
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "vehicle.bh.crossbike",
+            "vclass": "bicycle",
+            "waypoint": {
+                "coord": [
+                    29.146412134915874,
+                    10.755181909459104,
+                    1.52587890625e-05
+                ],
+                "heading": -3.1418875016739634,
+                "lane_type": "driving",
+                "road_id": 1675,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 1.8087625026702874,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                0.7436444163322449,
+                0.42962872982025146,
+                0.5397894978523254
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.bmw.grandtourer",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    32.1878853585243,
+                    46.862361661861264,
+                    1.52587890625e-05
+                ],
+                "heading": 1.5440564949676854,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 29.863286265115917,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.3055028915405273,
+                1.1208566427230835,
+                0.8336379528045654
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.citroen.c3",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    32.89779255894573,
+                    73.4047123389124,
+                    1.52587890625e-05
+                ],
+                "heading": 1.5440564949676854,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 3.3114436229042923,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.9938424825668335,
+                0.9254241585731506,
+                0.8085547685623169
+            ]
+        },
+        {
+            "id": 5,
+            "type_id": "vehicle.chevrolet.impala",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    35.45607011458151,
+                    38.14834471513218,
+                    1.52587890625e-05
+                ],
+                "heading": 1.5440564949676854,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 38.486807758543435,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.6787397861480713,
+                1.0166014432907104,
+                0.7053293585777283
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                1,
+                3,
+                5
+            ]
+        ]
+    ]
+}

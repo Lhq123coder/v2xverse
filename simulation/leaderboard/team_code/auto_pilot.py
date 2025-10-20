@@ -132,10 +132,16 @@ class AutoPilot(MapAgent):
     SPEED_THRESHOLD = 0.1
     WAYPOINT_STEP = 1.0  # meters
 
+    def __init__(self, path_to_conf_file,ego_vehicles_num=1, scenario_v2x_data = None):
+        self.occlusion_pairs = []
+        super().__init__(path_to_conf_file=path_to_conf_file, 
+                        ego_vehicles_num=ego_vehicles_num)
+
     def setup(self, path_to_conf_file ,ego_vehicles_num):
         """
         executed when agent instance is built
         """
+        self.occlusion_pairs = []
         print('setup autopilot!')
         self.ego_freeze_sign = np.zeros(ego_vehicles_num)
         self.agent_name = 'AutoPilot'
@@ -378,6 +384,9 @@ class AutoPilot(MapAgent):
 
             near_node, near_command = self._waypoint_planner.run_step(gps, vehicle_num)
             far_node, far_command = self._command_planner.run_step(gps, vehicle_num)
+            # self._command_planner定义如下      
+            # self._command_planner = RoutePlanner(7.5, 25.0, 257)
+            # self._command_planner.set_route(self._global_plan, True)
 
             steer, throttle, brake, target_speed = self._get_control(
                 near_node, far_node, near_command, far_command, data
@@ -404,17 +413,17 @@ class AutoPilot(MapAgent):
             if self.step % self.save_skip_frames == 0 and self.save_path is not None:
                 if self.step % self.change_rsu_frame != 0 and self.use_rsu:
                     self.rsu[vehicle_num].run_step(frame=self.step // self.save_skip_frames)
-                self.save_frame = self.save(
-                    near_node,
-                    far_node,
-                    near_command,
-                    steer,
-                    throttle,
-                    brake,
-                    target_speed,
-                    data,
-                    mode='all'
-                )
+                # self.save_frame = self.save(
+                #     near_node,
+                #     far_node,
+                #     near_command,
+                #     steer,
+                #     throttle,
+                #     brake,
+                #     target_speed,
+                #     data,
+                #     mode='all'
+                # )
             else:
                 self.save_frame = None
                 if self.use_rsu:

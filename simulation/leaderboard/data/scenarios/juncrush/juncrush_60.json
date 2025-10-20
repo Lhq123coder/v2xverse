@@ -1,0 +1,146 @@
+{
+    "id": "juncrush_00060",
+    "town_name": "Town05",
+    "relevant_roads": [
+        16,
+        25,
+        1675
+    ],
+    "ego_id": 0,
+    "actor_list": [
+        {
+            "id": 0,
+            "type_id": "vehicle.lincoln.mkz_2017",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    25.93535857801305,
+                    74.90284365398806,
+                    1.52587890625e-05
+                ],
+                "heading": -1.5975361586221077,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": -2,
+                "s": 2.0,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.4508416652679443,
+                1.0641621351242065,
+                0.7553732395172119
+            ]
+        },
+        {
+            "id": 1,
+            "type_id": "vehicle.audi.a2",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    27.921039935818328,
+                    15.581062197665277,
+                    1.52587890625e-05
+                ],
+                "heading": -1.580708699884407,
+                "lane_type": "driving",
+                "road_id": 25,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 14.579999999999998,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                1.852684736251831,
+                0.8943392634391785,
+                0.7745251059532166
+            ]
+        },
+        {
+            "id": 2,
+            "type_id": "walker.pedestrian.0001",
+            "vclass": "pedestrian",
+            "waypoint": {
+                "coord": [
+                    27.146819579209684,
+                    11.264379576027583,
+                    1.52587890625e-05
+                ],
+                "heading": -3.1428996572068,
+                "lane_type": "driving",
+                "road_id": 1675,
+                "section_id": 0,
+                "lane_id": -1,
+                "s": 1.3026847362518303,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                0.18767888844013214,
+                0.18767888844013214,
+                0.9300000071525574
+            ]
+        },
+        {
+            "id": 3,
+            "type_id": "vehicle.mini.cooper_s_2021",
+            "vclass": "car",
+            "waypoint": {
+                "coord": [
+                    31.765728172005467,
+                    31.078546426900544,
+                    1.52587890625e-05
+                ],
+                "heading": 1.5440564949676854,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": 1,
+                "s": 45.652746042496126,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                2.2763495445251465,
+                1.0485360622406006,
+                0.8835831880569458
+            ]
+        },
+        {
+            "id": 4,
+            "type_id": "vehicle.tesla.cybertruck",
+            "vclass": "truck",
+            "waypoint": {
+                "coord": [
+                    35.80363883561397,
+                    51.14341065127313,
+                    1.52587890625e-05
+                ],
+                "heading": 1.5440564949676854,
+                "lane_type": "driving",
+                "road_id": 16,
+                "section_id": 0,
+                "lane_id": 2,
+                "s": 25.48709458091944,
+                "lane_width": 3.5,
+                "lane_change": null
+            },
+            "extent": [
+                3.1367764472961426,
+                1.1947870254516602,
+                1.049095630645752
+            ]
+        }
+    ],
+    "occlusion_pairs": [
+        [
+            1,
+            2,
+            [
+                1
+            ]
+        ]
+    ]
+}

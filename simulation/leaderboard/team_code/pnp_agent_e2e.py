@@ -86,6 +86,11 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
     """
     Navigated by a pipline with perception then prediction, from sensor data to control signal
     """
+    def __init__(self, path_to_conf_file,ego_vehicles_num=1, scenario_v2x_data = None):
+        self.occlusion_pairs = []
+        super().__init__(path_to_conf_file=path_to_conf_file, 
+                        ego_vehicles_num=ego_vehicles_num)
+        
     def setup(self, path_to_conf_file, ego_vehicles_num):
     
         self.agent_name = "pnp"
@@ -136,6 +141,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
 
         # load planning model
         planner_config = load_config_from_yaml(self.config['planning']['planner_config'])
+        # WaypointPlanner_e2e
         planning_model_config = planner_config['model']
         print('Creating planning Model')
         planning_model = build_planning_model(
@@ -427,6 +433,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
     
     @torch.no_grad()
     def run_step(self, input_data: dict, timestamp):
+        # pdb.set_trace()
         """
         Execute one step of navigation.
         Args:
@@ -476,6 +483,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
                                                             timestamp=timestamp)
 
         ### return the control signal in list format.
+        # pdb.set_trace()
         return control_all
 
     def destroy(self):

@@ -64,9 +64,9 @@ for i in range(14):
     configs.append("weather-%d.yaml" % i)
 
 # reset the file folder bashs/
-if os.path.exists("scripts"):
-    shutil.rmtree("scripts")
-    print("remove succeed")
+# if os.path.exists("scripts"):
+#     shutil.rmtree("scripts")
+#     print("remove succeed")
 if not os.path.exists(script_dir):
     os.mkdir(script_dir)
     print("create scripts folder")

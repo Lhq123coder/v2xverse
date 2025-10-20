@@ -30,6 +30,7 @@ def downsample_waypoints(waypoints, precision=0.2):
     """
     waypoints: [float lits], 10 * 2, m
     """
+    print("############测试")
     downsampled_waypoints = []
     downsampled_waypoints.append(np.array([0, 0]))
     last_waypoint = np.array([0.0, 0.0])
@@ -80,22 +81,31 @@ def get_max_safe_distance(meta_data, downsampled_waypoints, t, collision_buffer,
 
 class V2X_Controller(object):
     def __init__(self, config):
+        # 初始化转向PID控制器
+        # 这些参数决定了车辆在纠正方向偏差时的响应速度和稳定性。
         self.turn_controller = PIDController(
             K_P=config['turn_KP'], 
             K_I=config['turn_KI'], 
             K_D=config['turn_KD'], 
             n=config['turn_n']
         )
+        # 初始化速度PID控制器
+        # 这些参数决定了车辆在加速和减速时的平顺性和响应性。
         self.speed_controller = PIDController(
             K_P=config['speed_KP'],
             K_I=config['speed_KI'],
             K_D=config['speed_KD'],
             n=config['speed_n'],
         )
+        # 其他配置和状态变量
+        # 设置一个碰撞缓冲区域。在进行碰撞检测时，会将车辆的实际尺寸加上这个缓冲值，使得决策更加保守和安全。
         self.collision_buffer = np.array(config['collision_buffer'])
         self.config = config
+        # 设置碰撞检测的阈值，用于判断多大程度的重叠才算作碰撞。
         self.detect_threshold = config['detect_threshold']
+        # 初始化一个计数器，用来记录车辆连续处于停止状态（或极低速状态）的时间步数。这个变量是用来检测车辆是否被卡住了。
         self.stop_steps = 0
+        # 当系统检测到车辆卡住时，会启动一个“强制前进”模式，这个变量就用来记录该模式剩余的持续时间。
         self.forced_forward_steps = 0
 
         self.red_light_steps = 0
@@ -124,13 +134,17 @@ class V2X_Controller(object):
         }
         """
         speed = route_info['speed']
+        # 获取规划器给出的未来路径点（一个包含多个 [x, y] 坐标的列表），并将其转换为 numpy 数组以便于进行数学计算。这些坐标是相对于车辆当前位置和朝向的。
         waypoints = np.array(route_info['waypoints'])
+
+        # 这是一个检测车辆是否卡住的机制。
         if speed < 0.2:
             self.stop_steps += 1
         else:
             self.stop_steps = max(0, self.stop_steps - 10)
 
         aim = route_info['target']
+        # 计算一个近期目标点。这里取了路径点列表的倒数第一个和倒数第二个点的平均位置，这通常代表了车辆前方不远处路径的走向。
         aim_wp = (waypoints[-2] + waypoints[-1]) / 2.0
         theta_tg = np.arctan2(aim[0], aim[1]+0.0000001)
         
@@ -147,7 +161,9 @@ class V2X_Controller(object):
 
         brake = False
         # get desired speed according to the future waypoints
+        # 计算每个路径点到车辆当前位置的直线距离。
         displacement = np.linalg.norm(waypoints, ord=2, axis=1)
+        # 基于上述路径点间距，计算出一个期望速度。
         desired_speed = np.mean(np.diff(displacement)[:3]) * 5 * self.config['max_speed'] / 5
         # v 
 
@@ -181,5 +197,6 @@ class V2X_Controller(object):
             2: meta_info_2,
         }
 
-
+        # print(f"目标速度: {desired_speed}")
+        # print(f"当前速度: {speed}")
         return steer, throttle, brake, meta_info

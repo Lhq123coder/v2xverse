@@ -11,6 +11,7 @@ It must not be modified and is for reference only!
 """
 
 from __future__ import print_function
+import pdb
 import signal
 import sys
 import time
@@ -239,6 +240,13 @@ class ScenarioManager(object):
 
             # destroy ego if it is not in RUNNING status or not alive
             stop_flag = 0
+            # print(f"测试: {self.scenario_tree[vehicle_num].status}")
+            # print("\n" + "="*20 + " Behavior Tree Status " + "="*20)
+            # py_trees.display.print_ascii_tree(self.scenario_tree[0], show_status=True)
+            # sys.stdout.flush() # 确保立即输出到终端
+            # print("="*62 + "\n")
+            # pdb.set_trace()
+
             for vehicle_num in range(self.ego_vehicles_num):
                 if CarlaDataProvider.get_hero_actor(hero_id=vehicle_num) is None:
                     stop_flag += 1
@@ -252,6 +260,7 @@ class ScenarioManager(object):
                         self._running = False
                 
                 elif self.scenario_tree[vehicle_num].status != py_trees.common.Status.RUNNING or not CarlaDataProvider.get_hero_actor(hero_id=vehicle_num).is_alive:
+                # elif not CarlaDataProvider.get_hero_actor(hero_id=vehicle_num).is_alive:
                     stop_flag += 1
                     if CarlaDataProvider.get_hero_actor(hero_id=vehicle_num):
                         self._agent.del_ego_sensor(vehicle_num)
@@ -269,6 +278,7 @@ class ScenarioManager(object):
             if CarlaDataProvider.get_hero_actor(hero_id=0):
                 ego_trans = CarlaDataProvider.get_hero_actor(hero_id=0).get_transform()
                 self.prev_ego_trans = ego_trans
+                # print(f"ego_trans位置:{ego_trans}")
             else:
                 for vehicle_num in range(1, self.ego_vehicles_num): 
                     if CarlaDataProvider.get_hero_actor(hero_id=vehicle_num):
@@ -277,6 +287,7 @@ class ScenarioManager(object):
                         break
                 # if none of the ego vehicle is alive
                 ego_trans = self.prev_ego_trans
+            # pdb.set_trace()
             spectator.set_transform(carla.Transform(ego_trans.location + carla.Location(z=50),
                                                         carla.Rotation(pitch=-90)))
 
