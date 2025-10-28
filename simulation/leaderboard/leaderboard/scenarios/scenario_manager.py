@@ -241,11 +241,7 @@ class ScenarioManager(object):
             # destroy ego if it is not in RUNNING status or not alive
             stop_flag = 0
             # print(f"测试: {self.scenario_tree[vehicle_num].status}")
-            # print("\n" + "="*20 + " Behavior Tree Status " + "="*20)
-            # py_trees.display.print_ascii_tree(self.scenario_tree[0], show_status=True)
-            # sys.stdout.flush() # 确保立即输出到终端
-            # print("="*62 + "\n")
-            # pdb.set_trace()
+
 
             for vehicle_num in range(self.ego_vehicles_num):
                 if CarlaDataProvider.get_hero_actor(hero_id=vehicle_num) is None:

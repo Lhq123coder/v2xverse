@@ -30,14 +30,8 @@ from srunner.scenarioconfigs.scenario_configuration import ScenarioConfiguration
 from srunner.scenariomanager.scenarioatomics.atomic_behaviors import Idle, ScenarioTriggerer
 from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
 from srunner.scenarios.basic_scenario import BasicScenario
-from srunner.scenarios.control_loss import ControlLoss
-# from srunner.scenarios.follow_leading_vehicle import FollowLeadingVehicle
-# from srunner.scenarios.object_crash_vehicle import DynamicObjectCrossing
+
 from srunner.scenarios.JunctionSame import JunctionSame
-# from srunner.scenarios.object_crash_intersection import VehicleTurningRoute
-# from srunner.scenarios.other_leading_vehicle import OtherLeadingVehicle
-# from srunner.scenarios.maneuver_opposite_direction import ManeuverOppositeDirection
-# from srunner.scenarios.junction_crossing_route import SignalJunctionCrossingRoute, NoSignalJunctionCrossingRoute
 
 from srunner.scenariomanager.scenarioatomics.atomic_criteria import (CollisionTest,
                                                                      InRouteTest,
@@ -48,7 +42,12 @@ from srunner.scenariomanager.scenarioatomics.atomic_criteria import (CollisionTe
                                                                      ActorSpeedAboveThresholdTest)
 from srunner.tools.scenario_helper import get_location_in_distance_from_wp
 
-from leaderboard.utils.intersect_trace import looking_path, get_occludee_id, opendrive_to_carla_transform
+from leaderboard.utils.intersect_trace import (looking_path, 
+                                               get_route, 
+                                               get_waypoint_before_distance, 
+                                               get_waypoint_next_distance,
+                                               draw_path,
+                                               predict_time_with_kinematics)
 
 from leaderboard.utils.route_parser import RouteParser, TRIGGER_THRESHOLD, TRIGGER_ANGLE_THRESHOLD
 from leaderboard.utils.route_manipulation import interpolate_trajectory
@@ -62,7 +61,6 @@ SECONDS_GIVEN_PER_METERS = 0.8 # for timeout
 INITIAL_SECONDS_DELAY = 8.0
 
 NUMBER_CLASS_TRANSLATION = {
-    "Scenario1": ControlLoss,
     "Scenario2": JunctionSame,
 }
 
@@ -221,6 +219,11 @@ class RouteScenario(BasicScenario):
 
         # spawn ego vehicles
         ego_vehicles = self._update_ego_vehicle(world)
+
+        # 更新 ego 最大速度，根据道路限速设置
+        config.agent.config['control']['max_speed'] = (ego_vehicles[0].get_speed_limit() - 6) / 3.6
+        print(f"ego 最大速度 : {config.agent.config['control']['max_speed']}")
+
         # update ego_num, for some ego may fail to spawn
         # self.ego_vehicles_num = len(ego_vehicles)
 
@@ -229,12 +232,6 @@ class RouteScenario(BasicScenario):
                                                     self.sampled_scenarios_definitions,
                                                     timeout=self.timeout,
                                                     debug_mode=debug_mode>1)
-
-        # self.list_scenarios = self._build_scenario_instances(world,
-        #                                             ego_vehicles,
-        #                                             self.sampled_scenarios_definitions,
-        #                                             timeout=self.timeout,
-        #                                             debug_mode=debug_mode>1)
 
         
         super(RouteScenario, self).__init__(name=config.name,
@@ -522,36 +519,104 @@ class RouteScenario(BasicScenario):
         """
 
         # Transform the scenario file into a dictionary, defines possible trigger position for each type of scenario 
-        world_annotations = RouteParser.parse_annotations_file(config.scenario_file)
+        # world_annotations = RouteParser.parse_annotations_file(config.scenario_file)
 
         # generate trajectory for ego-vehicles
         # trajectory's element is a list of waypoint(carla.Location object)
         trajectory = self._cal_multi_routes(world, config)
+
+        # 生成冲突场景前的位置
+        elevate_waypoint = world.get_map().get_waypoint(trajectory[0][0])
+        elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 13)
+        print("ego位置更新:{}".format(elevate_waypoint_refresh.transform))
+        scenario_trigger_position = get_waypoint_before_distance(elevate_waypoint, 11)
+        # scenario_trigger_position = elevate_waypoint_refresh
+        self.scenario_v2x_data['trigger_position'] = scenario_trigger_position.transform
+        print("场景 一阶段 触发点:{}".format(elevate_waypoint_refresh.transform))
+        trajectory[0][0] = elevate_waypoint_refresh.transform.location
         gps_route=[]
         route=[]
-        potential_scenarios_definitions=[]
 
         # prepare route's trajectory (interpolate and add the GPS route)
         for i, tr in enumerate(trajectory):
+            # print(f"测试: {tr}")
             # tr is a list of waypoint, each a carla.Location object
 
             gps, r, grp= interpolate_trajectory(world, tr)
+            # ego_path_curvature = calculate_route_curvature(r) # 计算路线曲率
             # 计算被遮挡actor最佳轨迹
 
+             #### 更新occluder的起始位置并配置路线
+            if self.scenario_v2x_data['occluder_transform']:
+                occluder_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occluder_transform'].location) # 静态位置
+                
+                occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = 13)  # 动态 起始位置
+                occluder_next_waypoint = get_waypoint_next_distance(occluder_waypoint, distance = 20)   # 动态 结束位置
+                self.scenario_v2x_data['occluder_transform'] = occluder_previou_waypoint.transform
+                occluder_path = get_route(grp, occluder_previou_waypoint.transform.location, occluder_next_waypoint.transform.location)
+                self.scenario_v2x_data['occluder_trace'] = occluder_path
+                draw_path(world, occluder_path, carla.Color(r=255, g=255, b=0))
+
+                # 更改occludee起始位置
+                # occludee_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform'].location) # 静态位置
+                # occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = 5)  # 动态 起始位置
+                # self.scenario_v2x_data['occludee_transform'] = occludee_previou_waypoint.transform
+
             if self.scenario_v2x_data is not None:
-                occludee_waypoint = get_occludee_id(self.scenario_v2x_data)
+                # occludee_waypoint = get_occludee_id(self.scenario_v2x_data)
+                occludee_waypoint = self.scenario_v2x_data['occludee_transform']
                 print(f"occludee_waypoints: {occludee_waypoint}")
                 conflict_point, occludee_trace, occludee_dest = looking_path(world, grp, occludee_waypoint, r)
+
+                # 写入触发场景到冲突点的路段
+                ego_trace = []
+                start_flag = False
+                conflict_trigger_position_x = round(self.scenario_v2x_data['conflict_trigger_position'].location.x, 2)
+                conflict_trigger_position_y = round(self.scenario_v2x_data['conflict_trigger_position'].location.y, 2)
+                for index, wp in enumerate(r):
+                    wp_x = round(wp[0].location.x, 2)
+                    wp_y = round(wp[0].location.y, 2)
+                    # print(f"测试: {wp_x, wp_y}")
+                    # if (wp_x == conflict_trigger_position_x and wp_y == conflict_trigger_position_y) or (start_flag):
+                    #     start_flag = True
+                    ego_trace.append((wp[0].location.x, wp[0].location.y))
+
+                    dist = wp[0].location.distance(conflict_point.transform.location)
+                    if dist <= 0.5:
+                        print("结束")
+                        break
+                
+                self.scenario_v2x_data['ego_trace'] = ego_trace
+
+                # 确定 occludee 位置
+                
                 self.scenario_v2x_data['conflict_point'] = conflict_point
                 self.scenario_v2x_data['occludee_trace'] = occludee_trace
                 self.scenario_v2x_data['occludee_dest'] = occludee_dest
 
+                '''
+                segment_distances = []
+                total_distance = 0
+                for i in range(len(ego_trace) - 1):
+                    loc1 = ego_trace[i]
+                    loc2 = ego_trace[i + 1]
+                    dist = math.sqrt(
+                        (loc1[0] - loc2[0]) ** 2 +
+                        (loc1[1] - loc2[1]) ** 2
+                    )
+                    segment_distances.append(dist)
+                    total_distance += dist
+                print(f"总长度: {total_distance}")
+                print(f"末端x, y: {ego_trace[-1]}")
+                '''
+                
+
             gps_route.append(gps)
             route.append(r)
             print('load scenarios for ego{}'.format(i))
-            potential_scenarios_definition, _ = RouteParser.scan_route_for_scenarios(
-                config.town, r, world_annotations)
-            potential_scenarios_definitions.append(potential_scenarios_definition)
+            # potential_scenarios_definition, _ = RouteParser.scan_route_for_scenarios(
+            #     config.town, r, world_annotations)
+            # potential_scenarios_definitions.append(potential_scenarios_definition)
         # print(potential_scenarios_definitions)
         # self.route is a list of ego_vehicles' routes
         self.route = route
@@ -559,6 +624,7 @@ class RouteScenario(BasicScenario):
             # plot waypoints coordinates
             self.draw_route()
         CarlaDataProvider.set_ego_vehicle_route([convert_transform_to_location(self.route[j]) for j in range(self.ego_vehicles_num)])
+        # 将全局规划的路线传给 Agent
         config.agent.set_global_plan(gps_route, self.route)
 
 
@@ -583,10 +649,16 @@ class RouteScenario(BasicScenario):
             elevate_transform.location.z += (0.5)
             print("ego id:{}".format(j))
             print("ego_transform:{}".format(elevate_transform))
+            # elevate_waypoint = world.get_map().get_waypoint(elevate_transform.location)
+            # elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 30)
+            # print("更新ego_transform:{}".format(elevate_waypoint_refresh.transform))
+
             ego_vehicle = CarlaDataProvider.request_new_actor('vehicle.lincoln.mkz_2017',
                                                             elevate_transform,
                                                             rolename='hero_{}'.format(j))
             print(f"ego_vehicle: {ego_vehicle.id}")
+            # 获取车辆的
+            print()
             ego_vehicles.append(ego_vehicle)
 
             # set the spectator location above the first ego vehicle
@@ -621,21 +693,21 @@ class RouteScenario(BasicScenario):
             wp = w[0].location + carla.Location(z=vertical_shift)
 
             # print(f"RoadOption: {w[1]}")
-            size = 0.2
-            if w[1] == RoadOption.LEFT:  # Yellow
-                color = carla.Color(255, 255, 0)
-            elif w[1] == RoadOption.RIGHT:  # Cyan
-                color = carla.Color(0, 255, 255)
-            elif w[1] == RoadOption.CHANGELANELEFT:  # Orange
-                color = carla.Color(255, 64, 0)
-            elif w[1] == RoadOption.CHANGELANERIGHT:  # Dark Cyan
-                color = carla.Color(0, 64, 255)
-            elif w[1] == RoadOption.STRAIGHT:  # Gray
-                # 表示在 路口 (junction) 内，车辆需要选择“直行”的出口
-                color = carla.Color(128, 128, 128)
-            else:  # LANEFOLLOW
-                color = carla.Color(0, 255, 0) # Green
-                size = 0.1
+            # size = 0.2
+            # if w[1] == RoadOption.LEFT:  # Yellow
+            #     color = carla.Color(255, 255, 0)
+            # elif w[1] == RoadOption.RIGHT:  # Cyan
+            #     color = carla.Color(0, 255, 255)
+            # elif w[1] == RoadOption.CHANGELANELEFT:  # Orange
+            #     color = carla.Color(255, 64, 0)
+            # elif w[1] == RoadOption.CHANGELANERIGHT:  # Dark Cyan
+            #     color = carla.Color(0, 64, 255)
+            # elif w[1] == RoadOption.STRAIGHT:  # Gray
+            #     # 表示在 路口 (junction) 内，车辆需要选择“直行”的出口
+            #     color = carla.Color(128, 128, 128)
+            # else:  # LANEFOLLOW
+            color = carla.Color(0, 255, 0) # Green
+            size = 0.1
 
             world.debug.draw_point(wp, size=size, color=color, life_time=persistency)
 
@@ -657,14 +729,7 @@ class RouteScenario(BasicScenario):
         """
 
         scenario_instance_vec = []
-        # if debug_mode:
-        #     for scenario in scenario_definition:
-        #         loc = carla.Location(scenario['trigger_position']['x'],
-        #                             scenario['trigger_position']['y'],
-        #                             scenario['trigger_position']['z']) + carla.Location(z=2.0)
-        #         world.debug.draw_point(loc, size=0.3, color=carla.Color(255, 0, 0), life_time=100000)
-        #         world.debug.draw_string(loc, str(scenario['name']), draw_shadow=False,
-        #                                 color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
+
 
         # Get the class possibilities for this scenario number
         # TODO(gjh): USE REGISTRY TO DEFINE SCENARIOS
@@ -678,6 +743,8 @@ class RouteScenario(BasicScenario):
         #     list_of_actor_conf_instances = self._get_actors_instances(definition['other_actors'])
 
         list_of_actor_conf_instances = []
+
+        '''
         # Create an actor configuration for the ego-vehicle trigger position
         waypoint_info = self.scenario_v2x_data['actor_list'][0]['waypoint']
         x, y, z = waypoint_info['coord']
@@ -686,9 +753,24 @@ class RouteScenario(BasicScenario):
         egoactor_trigger_position = opendrive_to_carla_transform(
             x, y, z, waypoint_info['heading']
         )
+        
+        print(f"场景触发点: {egoactor_trigger_position}")
+        world.debug.draw_point(egoactor_trigger_position.location + carla.Location(z=2), size=0.2, color=carla.Color(0, 255, 255), life_time=100000)
+        world.debug.draw_string(egoactor_trigger_position.location + carla.Location(z=2), scenario_type, draw_shadow=False,
+                                color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
+        '''
+        # world.debug.draw_point(self.scenario_v2x_data['conflict_trigger_position'].location + carla.Location(z=2), size=0.2, color=carla.Color(0, 255, 255), life_time=100000)
+        # world.debug.draw_string(self.scenario_v2x_data['conflict_trigger_position'].location + carla.Location(z=2), scenario_type+"_2", draw_shadow=False,
+        #                         color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
+        
+        world.debug.draw_point(self.scenario_v2x_data['trigger_position'].location + carla.Location(z=2), size=0.2, color=carla.Color(0, 255, 255), life_time=100000)
+        world.debug.draw_string(self.scenario_v2x_data['trigger_position'].location + carla.Location(z=2), scenario_type+"_1", draw_shadow=False,
+                                color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
+
         scenario_configuration = ScenarioConfiguration()
         scenario_configuration.other_actors = list_of_actor_conf_instances
-        scenario_configuration.trigger_points = [egoactor_trigger_position]
+        # scenario_configuration.trigger_points = [egoactor_trigger_position]
+        scenario_configuration.trigger_points = [self.scenario_v2x_data['trigger_position']]
         scenario_configuration.subtype = None
         scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz_2017',
                                                                     ego_vehicles[0].get_transform(),

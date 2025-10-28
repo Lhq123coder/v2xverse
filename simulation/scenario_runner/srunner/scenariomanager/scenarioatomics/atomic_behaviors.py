@@ -1654,6 +1654,7 @@ class WaypointFollower(AtomicBehavior):
                         control.speed = self._target_speed
                         control.direction = CarlaDataProvider.get_transform(actor).rotation.get_forward_vector()
                         actor.apply_control(control)
+                # print(f"速度: {control.speed}")
 
         if success:
             new_status = py_trees.common.Status.SUCCESS

@@ -170,6 +170,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         """
         initialization before the first step of simulation
         """
+        # _route_planner.run_step() 依赖于 interpolate_trajectory() 的结果
         self._route_planner = RoutePlanner(2.0, 10.0)
         self._route_planner.set_route(self._global_plan, True)
         self.initialized = True
@@ -359,11 +360,14 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
 
         # target waypoint produced by global planner
         pos = self._get_position({"gps": gps})
-        next_wp, next_cmd = self._route_planner.run_step(pos, vehicle_num)
+        next_wp, next_cmd = self._route_planner.run_step(pos, vehicle_num) # 全局规划器生成下一个航点 {其实就是查询interpolate_trajectory()里面的一个点}
+
+        # 将航点转换到车辆局部坐标系
         theta = compass + np.pi / 2
         R = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
         local_command_point = np.array([next_wp[0] - pos[0], next_wp[1] - pos[1]])
         local_command_point = R.T.dot(local_command_point)
+        # 裁剪到检测范围内
         local_command_point = np.clip(local_command_point, a_min=[-self.config['perception']['detection_range'][1], -self.config['perception']['detection_range'][0]],
                                                                      a_max=[self.config['perception']['detection_range'][2], self.config['perception']['detection_range'][3]])
 
@@ -448,14 +452,16 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         self.step += 1
 
         # spawn the rsu.
+        """
         self.spawn_rsu()
         rsu_data = []
+        """
 
         # If the frame is skipped.
         if self.step % self.config['simulation']['skip_frames'] != 0 and self.step > self.config['simulation']['skip_frames']:
             # return the previous control signal.   
             return self.infer.prev_control
-
+        """
         # capture a list of sensor data from rsu
         if self.step % self.config['RSU']['change_rsu_frame'] != 0:
             for vehicle_num in range(self.ego_vehicles_num):
@@ -465,7 +471,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
                     )
                 else:
                     rsu_data.append(None)
-
+        """
         # capture a list of sensor data from ego vehicles 
         ego_data = [
             self.tick(input_data, vehicle_num)
@@ -478,7 +484,8 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
 
         if self.config['planning']['core_method'] == 'MotionNet':
             control_all = self.infer.get_action_from_list_inter(car_data_raw=ego_data,
-                                                            rsu_data_raw=rsu_data,
+                                                            # rsu_data_raw=rsu_data,
+                                                            rsu_data_raw=[],
                                                             step=self.step,
                                                             timestamp=timestamp)
 
@@ -494,9 +501,9 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
             print('delete model failed')
 
     def clean_rsu_single(self,vehicle_num):
-        self.rsu[vehicle_num].cleanup()
+        # self.rsu[vehicle_num].cleanup()
         return
       
     def clean_rsu(self):
-        [self.clean_rsu_single(vehicle_num) for vehicle_num in range(self.ego_vehicles_num)]
+        # [self.clean_rsu_single(vehicle_num) for vehicle_num in range(self.ego_vehicles_num)]
         return

@@ -707,6 +707,10 @@ class InTriggerDistanceToLocation(AtomicCondition):
         if self._comparison_operator(calculate_distance(
                 location, self._target_location), self._distance):
             new_status = py_trees.common.Status.SUCCESS
+            # 
+            ego_velocity = self._actor.get_velocity()
+            speed_m_s = (ego_velocity.x**2 + ego_velocity.y**2 + ego_velocity.z**2) ** 0.5
+            print(f"################ego当前速度: {speed_m_s:.2f} m/s")
 
         self.logger.debug("%s.update()[%s->%s]" % (self.__class__.__name__, self.status, new_status))
 

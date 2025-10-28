@@ -46,7 +46,7 @@ def draw_path(world, path, color=carla.Color(r=0, g=255, b=0), life_time=50000.0
     #     size = 0.1
     #     world.debug.draw_point(wp, size=size, color=color, life_time=life_time)
     for w in path:
-        wp = w.location + carla.Location(z=0.5)
+        wp = w + carla.Location(z=1)
         size = 0.1
         world.debug.draw_point(wp, size=size, color=color, life_time=life_time)
 
@@ -62,7 +62,7 @@ def get_route(grp, start, end):
     interpolated_trace = grp.trace_route(start, end)
     # 将计算出的路径段添加到最终的路线列表中。
     for wp_tuple in interpolated_trace:
-        route.append(wp_tuple[0].transform)
+        route.append(wp_tuple[0].transform.location)
     return route
 
 def looking_path(world, grp, occ_transform, ego_path, distance_between_points = 1):
@@ -115,7 +115,6 @@ def looking_path(world, grp, occ_transform, ego_path, distance_between_points = 
 
             occ_path = get_route(grp, occ_transform.location, min_point_end.transform.location)
             world.debug.draw_point(min_point_end.transform.location, size=0.2, color=carla.Color(r=0, g=0, b=255), life_time=5000.0)
-            # draw_path(world, occ_path, carla.Color(r=255, g=255, b=0))
             break
             
         else:
@@ -123,240 +122,180 @@ def looking_path(world, grp, occ_transform, ego_path, distance_between_points = 
             for ego_w in ego_path:
                 dist = ego_w[0].location.distance(current_waypoint.transform.location)
                 if abs(dist) <= 0.5:
-                    print(f"冲突点~: {current_waypoint}")
+                    print(f"冲突点: {current_waypoint}")
                     conflict_point = current_waypoint
                     world.debug.draw_point(current_waypoint.transform.location + carla.Location(z=1), size=0.1, color=carla.Color(r=255, g=0, b=0), life_time=5000.0)
-                    min_point_end = current_waypoint.next(10)[0]
+                    min_point_end = current_waypoint.next(20)[0]
                     break
             if min_point_end:
                 occ_path = get_route(grp, occ_transform.location, min_point_end.transform.location)
                 world.debug.draw_point(min_point_end.transform.location, size=0.2, color=carla.Color(r=0, g=0, b=255), life_time=5000.0)
-                # draw_path(world, occ_path, carla.Color(r=255, g=255, b=0))
                 break
     
     print(f"conflict_point: {conflict_point}")
     draw_path(world, occ_path, carla.Color(r=255, g=255, b=0))
-    return conflict_point, occ_path, min_point_end.transform.location
+    return conflict_point, occ_path, min_point_end
 
-
-
-# def calculate_path_distance(path):
-#     """计算由 trace_route 返回的路径的总长度"""
-#     distance = 0.0
-#     if len(path) < 2:
-#         return 0.0
-#     for i in range(len(path) - 1):
-#         loc1 = path[i][0].transform.location
-#         loc2 = path[i+1][0].transform.location
-#         distance += loc1.distance(loc2)
-#     return distance
-
-
-# def project_straight_path(world, grp, start_transform, path_length=20.0):
-#     """
-#     从给定的起点开始，投影出一条遵循“直行”规则的路径。
-    
-#     :param world: carla.World 对象
-#     :param start_transform: 遮挡物的起始 carla.Transform
-#     :param path_length: 投影路径的长度（米）
-#     :return: carla.Waypoint 列表，代表投影出的路径
-#     """
-    
-#     # 1. 计算一个遥远的虚拟终点
-#     start_location = start_transform.location
-#     forward_vector = start_transform.get_forward_vector()
-#     end_location = start_location + forward_vector * path_length
-    
-#     # 2. 使用 GRP 规划路径
-#     # GRP 会自动处理十字路口，并选择最接近直行的路线
-#     path_waypoints = grp.trace_route(start_location, end_location)
-    
-#     # 只返回 waypoints 部分
-#     return [wp for wp, _ in path_waypoints]
-
-# def find_intersecting_path_point(path_occludee, route_ego):
-#     """
-#     在两条路径之间找到最近接近点，并返回 ego 路径上的那个点作为冲突点。
-
-#     :param path_occludee: 遮挡物的投影路径 (carla.Waypoint 列表)
-#     :param route_ego: 主车的规划路径 (carla.Transform 列表)
-#     :return: route_ego 上的 carla.Transform 作为冲突点, 以及最小距离
-#     """
-#     if not path_occludee or not route_ego:
-#         return None, float('inf')
-
-#     min_dist = float('inf')
-#     best_conflict_point = None
-
-#     # 遍历主车路径上的每一个点
-#     for ego_transform in route_ego:
-#         ego_loc = ego_transform.location
-#         # 在遮挡物投影路径上寻找离当前ego点最近的点
-#         for occ_waypoint in path_occludee:
-#             occ_loc = occ_waypoint.transform.location
-#             dist = ego_loc.distance(occ_loc)
-            
-#             if dist < min_dist:
-#                 min_dist = dist
-#                 # 我们要找的是 ego 路径上的点
-#                 best_conflict_point = ego_transform
-                
-#     return best_conflict_point, min_dist
-
-# def find_intersecting_path(world, grp, occludee_waypoint, route_ego):
-#     path_occludee = project_straight_path(world, grp, occludee_waypoint, path_length=50.0)
-    
-#     if not path_occludee:
-#         print("无法为遮挡物投影路径！")
-#         return
-#     candidate_transform = [i for i, _ in route_ego]
-#     # 2. 寻找最优冲突点
-#     conflict_point, min_distance = find_intersecting_path_point(path_occludee, candidate_transform)
-#     if conflict_point:
-#         print(f"找到最优冲突点: {conflict_point.location}")
-#         print(f"两条路径的最小接近距离: {min_distance:.2f} 米")
-#         world.debug.draw_point(conflict_point.location + carla.Location(z=0.5), size=0.5, color=carla.Color(255, 0, 0), life_time=50000.0)
-#         world.debug.draw_string(conflict_point.location, 'CONFLICT', color=carla.Color(255,0,0), life_time=50000)
-
-#         # 可视化遮挡物投影路径
-#         for occ_waypoint in path_occludee:
-#             world.debug.draw_point(occ_waypoint.transform.location, size=0.1, color=carla.Color(0, 0, 0), life_time=50000)
-
-#     return None
-
-
-
-'''
-def find_intersecting_path_v2(world, grp, occludee_waypoint, route_ego):
-    min_dist = float('inf')
-    candidate_transform = [i for i, _ in route_ego[1:]]
-    best_conflict_point = None
-    best_conflict_path = None
-    for ego_candi_point in candidate_transform:
-        # print(f"occludee_waypoint.location: {occludee_waypoint.location}")
-        # print(f"egp_candi_point: {egp_candi_point}")
-        path_waypoints = grp.trace_route(occludee_waypoint.location, ego_candi_point.location)
-        if path_waypoints[0][0].transform.location.distance(path_waypoints[-1][0].transform.location) > 150:
-            continue
-        ego_loc = ego_candi_point.location
-        for w1, w2 in path_waypoints:
-            if w2 == RoadOption.CHANGELANERIGHT or w2 == RoadOption.CHANGELANELEFT:
-                break
-            
-            occ_loc = w1.transform.location
-            dist = ego_loc.distance(occ_loc)
-            if dist < min_dist:
-                min_dist = dist
-                # 我们要找的是 ego 路径上的点
-                best_conflict_point = ego_candi_point
-                best_conflict_path = path_waypoints
-
-    world.debug.draw_point(best_conflict_point.location + carla.Location(z=0.5), size=0.5, color=carla.Color(255, 0, 0), life_time=50000.0)
-    world.debug.draw_string(best_conflict_point.location, 'CONFLICT', color=carla.Color(255,0,0), life_time=50000)
-    # draw_path(world, best_conflict_path)
-
-    return None
-'''
-'''
-def find_intersecting_path_v2(world, grp, occludee_waypoint, route_ego, num_candidates=15):
+def get_waypoint_before_distance(waypoint, distance = 30):
     """
-    根据给定的起点，为actor计算一条和 interpolated_trace_ego 相交的最优路径。
+    获取给定 waypoint 前方指定距离的 waypoint
+    参数:
+        waypoint (carla.Waypoint): 当前的道路点
+        distance (float): 查找的距离（单位: 米）
 
-    carla.GlobalRoutePlanner 实例
-    occludee_waypoint: 第二个actor的 carla.Transform
-    interpolated_trace_ego: ego路径
-    num_candidates: 在主路径上采样的候选交叉点数量
+    返回:
+        carla.Waypoint: 前 distance 米的 waypoint
     """
-    if isinstance(occludee_waypoint, carla.Waypoint):
-        start_location = occludee_waypoint.transform.location
-    elif isinstance(occludee_waypoint, carla.Transform):
-        start_location = occludee_waypoint.location
-    else:
-        print("错误: occludee_start_pose 类型不支持, 需要 carla.Transform 或 carla.Waypoint。")
+    # CARLA 中 previous() 返回沿车道反方向的 waypoint 列表（通常长度为 1）
+    previous_waypoints = waypoint.previous(distance)
+    if len(previous_waypoints) == 0:
+        print(f"[Warning] No previous waypoint found {distance}m before this point.")
         return None
+    return previous_waypoints[0]
 
-    print(f"occludee_waypoint: {occludee_waypoint}")
-    # 在主路径均匀采样
-    candidate_indices = np.linspace(0, len(route_ego) - 1, num_candidates, dtype=int)
-    candidate_tuples = [route_ego[i] for i in candidate_indices]
+def get_waypoint_next_distance(waypoint, distance = 30):
+    """
+    获取给定 waypoint 后方指定距离的 waypoint
+    参数:
+        waypoint (carla.Waypoint): 当前的道路点
+        distance (float): 查找的距离（单位: 米）
 
-    min_cost = float('inf')
-    best_intersection_point_transform = None
-    best_path_to_intersection = None
+    返回:
+        carla.Waypoint: 后 distance 米的 waypoint
+    """
+    # CARLA 中 previous() 返回沿车道反方向的 waypoint 列表（通常长度为 1）
+    next_waypoints = waypoint.next(distance)
+    if len(next_waypoints) == 0:
+        print(f"[Warning] No next waypoint found {distance}m before this point.")
+        return None
+    return next_waypoints[0]
+
+
+def calculate_point_curvature(p1, p2, p3):
+    """
+    使用三点法 (Menger Curvature) 计算 p2 点的曲率。
+    p1, p2, p3 是 (x, y) 坐标元组。
+    """
+    x1 = p1.x
+    y1 = p1.y
+    x2 = p2.x
+    y2 = p2.y
+    x3 = p3.x
+    y3 = p3.y
+
+    # 计算三边长
+    a = np.linalg.norm(np.array([x2, y2]) - np.array([x3, y3]))
+    b = np.linalg.norm(np.array([x1, y1]) - np.array([x3, y3]))
+    c = np.linalg.norm(np.array([x1, y1]) - np.array([x2, y2]))
+
+    # 计算三角形面积 (Shoelace formula)
+    area = 0.5 * abs(x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
+
+    # 避免除零错误（三点共线时）
+    denominator = a * b * c
+    if denominator < 1e-10:
+        return 0.0
+
+    # 计算曲率
+    kappa = (4 * area) / denominator
+    return kappa
+
+def calculate_route_curvature(route):
+    curvatures = []
+    # 注意：第一个点和最后一个点无法计算曲率
+    curvatures.append(0.0)  # 第一个点曲率为0
+    for i in range(1, len(route) - 1):
+        p1 = route[i-1][0].location
+        p2 = route[i][0].location
+        p3 = route[i+1][0].location
+        
+        # 为了防止点靠得太近导致数值不稳定，可以适当跳过一些点
+        # 简单的实现：
+        kappa = calculate_point_curvature(p1, p2, p3)
+        curvatures.append(kappa)
+    curvatures.append(0.0)  # 最后一个点曲率为0
+    # print(f"ego路线的曲率{curvatures}")
+    return curvatures
+
+def predict_time_with_kinematics(global_path, max_speed, min_speed=0.5):
+    """
+    使用 v2x_controller.py 中的运动学模型（弯道限速逻辑）来预测行驶时间。
+
+    参数:
+    global_path (list or np.array): 
+        一个包含 [x, y] 坐标的列表或Numpy数组，代表从当前位置到目标点的完整路径。
+    config (dict): 
+        包含配置参数的字典，必须包含 'max_speed'。
+    min_speed (float): 
+        一个假设的最低速度 (m/s)，用于防止除以零，
+        以防模型因路径点重叠而计算出0。
+
+    返回:
+    float: 预测的总行驶时间（秒）。
+    """
     
-    # 2 & 3. 遍历候选点，计算并评估路径成本
-    for candidate_transform, _ in candidate_tuples:
-        # 尝试规划从 actor 起点到候选交叉点的路径
-        path_to_candidate = grp.trace_route(start_location, candidate_transform.location)
+    # 确保路径是 numpy 数组
+    path_points = np.array(global_path)
+    if len(path_points) < 2:
+        return 0.0  # 路径太短，无需时间
+
+    total_time = 0.0
+    max_speed = max_speed # 从配置中获取最大速度
+    total_length = 0
+
+    # 遍历路径上的每一个“路段”（从点 i 到点 i+1）
+    for i in range(len(path_points) - 1):
         
-        # 如果路径存在
-        if path_to_candidate:
-            cost = calculate_path_distance(path_to_candidate)
+        segment_start_point = path_points[i]
+        segment_end_point = path_points[i+1]
+        
+        # 1. 计算当前小路段的长度
+        segment_length = np.linalg.norm(segment_end_point - segment_start_point)
+        # print(f"小段距离：{segment_length}")
+        total_length = total_length + segment_length
+        if segment_length < 1e-5:
+            continue # 路径点重合，跳过
+
+        # 2. 模拟规划器：获取接下来的10个“局部路径点”
+        # 提到 waypoints 是 10 * 2
+        lookahead_path = path_points[i : i + 10] 
+
+        # 3. 应用 v2x_controller.py 中的核心运动学模型
+        
+        # 如果剩余路径点少于3个，无法计算 np.diff(displacement)[:3]，
+        # 我们假设此时已接近终点或在直线上，可以全速行驶。
+        if len(lookahead_path) < 3:
+            segment_target_speed = max_speed
+        else:
+            # a. 将局部路径点转换为相对于当前位置(segment_start_point)的坐标
+            relative_waypoints = lookahead_path - segment_start_point
             
-            # 4. 选择最优交叉点
-            if cost < min_cost:
-                min_cost = cost
-                best_intersection_point_transform = candidate_transform
-                best_path_to_intersection = path_to_candidate
-
-    # 如果没有找到任何可行的路径
-    if not best_path_to_intersection:
-        print("未能找到任何与主路径相交的可行路径。")
-        return None
-
-    print(f"找到最优交叉点，路径成本: {min_cost:.2f} 米")
-
-    # 5. 生成完整路径
-    if best_intersection_point_transform is None:
-        print("错误: 未能确定最佳交叉点。")
-        return None
-    best_intersection_waypoint = world.get_map().get_waypoint(best_intersection_point_transform.location)
-    
-    if best_intersection_waypoint is None:
-        print("错误: 无法将最佳交叉点位置匹配到地图上的航点。")
-        return best_path_to_intersection # 至少返回第一段路
-
-    # ---- 修改点 4: 现在可以安全地在Waypoint上调用 .next() ----
-    try:
-        # return best_path_to_intersection
-        end_waypoint_tuple = best_intersection_waypoint.next(2)
-        if not end_waypoint_tuple:
-            print("警告：最优交叉点已是路段尽头，无法继续向前规划。")
-            return best_path_to_intersection
+            # b. 计算到每个局部路径点的直线距离
+            # displacement = np.linalg.norm(waypoints, ord=2, axis=1)
+            displacement = np.linalg.norm(relative_waypoints, ord=2, axis=1)
             
-        end_waypoint_actor2 = end_waypoint_tuple[0]
-        path_after_intersection = grp.trace_route(best_intersection_waypoint.transform.location, end_waypoint_actor2.transform.location)
-        
-        final_path = best_path_to_intersection + path_after_intersection
-        return final_path
-    except IndexError:
-        print("警告：最优交叉点已是路段尽头，无法继续向前规划。")
-        return best_path_to_intersection
-'''
+            # c. 计算相邻路径点间的距离（即稀疏度）
+            # desired_speed = np.mean(np.diff(displacement)[:3]) * 5 * self.config['max_speed'] / 5
+            mean_diff = np.mean(np.diff(displacement)[:3])
 
-'''
-def looking_waypoints(world, occ_transform, distance_between_points = 1.0, num_points_to_generate = 50):
-    current_waypoint = world.get_map().get_waypoint(occ_transform.location)
-    waypoints_ahead = []
-    queue = [(current_waypoint, 0)]
-    num = 0
-    i = 0
-    while i < num_points_to_generate - 1:
-        current_waypoint, i = queue[num]
-        waypoints_ahead.append(current_waypoint)
-        num += 1
-        # .next(distance) 返回的是一个列表，因为车道可能会分叉
-        # 在简单的直路上，我们通常取第一个元素 [0]
-        next_waypoints = current_waypoint.next(distance_between_points)
-        
-        for next_waypoint in next_waypoints:
-            queue.append((next_waypoint, i+1))
+            # d. 计算基于弯道（路径稀疏度）的期望速度
+            desired_speed_from_curve = mean_diff * 5 * max_speed / 5
+            
+            # e. 目标速度是“弯道限速”和“最大速度”中的较小者
+            segment_target_speed = min(desired_speed_from_curve, max_speed)
 
-    for i, wp in enumerate(waypoints_ahead):
-        world.debug.draw_string(wp.transform.location, str(i), draw_shadow=False,
-                                color=carla.Color(r=255, g=0, b=0), life_time=10000.0,
-                                persistent_lines=True)
-        world.debug.draw_arrow(wp.transform.location, wp.transform.location + wp.transform.get_forward_vector(), life_time=10000)
-    return waypoints_ahead
-'''
+        # 4. 计算本路段的实际行驶速度（简化模型）
+        # 我们假设车辆立即调整到该路段的限制速度
+        # 并设置一个最低速度保护
+        segment_speed = max(segment_target_speed, min_speed)
+        # print(f"每段速度: {segment_speed}")
+        # 5. 计算行驶本路段所需的时间 (t = d / v)
+        segment_time = segment_length / segment_speed
+        
+        # 6. 累加总时间
+        total_time += segment_time
+
+    print(f"总长度: {total_length}")
+    return total_time
+
     

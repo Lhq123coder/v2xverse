@@ -30,7 +30,6 @@ def downsample_waypoints(waypoints, precision=0.2):
     """
     waypoints: [float lits], 10 * 2, m
     """
-    print("############测试")
     downsampled_waypoints = []
     downsampled_waypoints.append(np.array([0, 0]))
     last_waypoint = np.array([0.0, 0.0])
@@ -143,6 +142,7 @@ class V2X_Controller(object):
         else:
             self.stop_steps = max(0, self.stop_steps - 10)
 
+        # 其实就是全局规划器的下一个点
         aim = route_info['target']
         # 计算一个近期目标点。这里取了路径点列表的倒数第一个和倒数第二个点的平均位置，这通常代表了车辆前方不远处路径的走向。
         aim_wp = (waypoints[-2] + waypoints[-1]) / 2.0
@@ -196,7 +196,8 @@ class V2X_Controller(object):
             1: meta_info_1,
             2: meta_info_2,
         }
-
+        # print("<!------------------------------->")
         # print(f"目标速度: {desired_speed}")
         # print(f"当前速度: {speed}")
+        # print("##################################")
         return steer, throttle, brake, meta_info

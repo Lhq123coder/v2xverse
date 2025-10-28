@@ -915,6 +915,7 @@ class AutoPilot(MapAgent):
 
         o1 = _orientation(self._vehicle.get_transform().rotation.yaw)
         p1 = _numpy(self._vehicle.get_location())
+        # 安全距离至少是10米，并随着EGO车辆速度的提高而增加（速度的3倍）
         s1 = max(
             10, 3.0 * np.linalg.norm(_numpy(self._vehicle.get_velocity()))
         )  # increases the threshold distance
