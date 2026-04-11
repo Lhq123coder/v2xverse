@@ -1,0 +1,21 @@
+{
+  "host": "localhost",
+  "port": "40018",
+  "trafficManagerPort": "40518",
+  "trafficManagerSeed": "2000",
+  "carlaProviderSeed": "2000",
+  "debug": 0,
+  "record": "",
+  "timeout": "600",
+  "routes": "leaderboard/data/training_routes/cop3_split_routes/routes_town05_28.xml",
+  "scenarios": "leaderboard/data/scenarios/town05_all_scenarios.json",
+  "repetitions": 1,
+  "agent": "leaderboard/team_code/auto_pilot.py",
+  "agent_config": "data_collection/yamls/weather-0.yaml",
+  "track": "SENSORS",
+  "resume": 0,
+  "checkpoint": "/GPFS/public/InterFuser/dataset_cop3_lidarmini/weather-0/results/routes_town05_28.json",
+  "ego_num": 2,
+  "crazy_level": 3,
+  "crazy_propotion": 70
+}
