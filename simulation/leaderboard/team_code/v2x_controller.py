@@ -179,6 +179,7 @@ class V2X_Controller(object):
             self.forced_forward_steps = 12
             self.stop_steps = 0
         if self.forced_forward_steps > 0:
+            print(f"强行前进: {self.forced_forward_steps}")
             throttle = 0.8
             brake = False
             self.forced_forward_steps -= 1
@@ -198,6 +199,6 @@ class V2X_Controller(object):
         }
         # print("<!------------------------------->")
         # print(f"目标速度: {desired_speed}")
-        # print(f"当前速度: {speed}")
+        print(f"当前速度:{speed}, 是否刹车:{brake}, 期望速度: {desired_speed}")
         # print("##################################")
         return steer, throttle, brake, meta_info

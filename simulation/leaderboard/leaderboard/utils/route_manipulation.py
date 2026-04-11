@@ -146,6 +146,27 @@ def downsample_route(route, sample_factor):
 
     return ids_to_sample
 
+def _fix_grp_graph_weights(grp):
+    """
+    修正 GlobalRoutePlanner 内部图的边权重：
+    原始实现使用 len(path)+1（waypoint数量）作为权重，而非实际几何距离。
+    这会导致在分叉路口处 A* 无法选择最短路径，因为短路段（尤其路口内部连接段）
+    的 waypoint 数量不能准确反映实际距离。
+    此函数将所有边权重替换为沿 path 的真实几何距离（米）。
+    """
+    for u, v, data in grp._graph.edges(data=True):
+        entry_wp = data.get('entry_waypoint')
+        exit_wp = data.get('exit_waypoint')
+        if entry_wp is None or exit_wp is None:
+            continue
+        path = data.get('path', [])
+        waypoints = [entry_wp] + path + [exit_wp]
+        total_distance = 0.0
+        for i in range(1, len(waypoints)):
+            total_distance += waypoints[i].transform.location.distance(
+                waypoints[i - 1].transform.location)
+        data['length'] = max(total_distance, 1e-6)
+
 
 # 对稀疏的航点轨迹进行插值，生成一个密集的轨迹。
 # 其实就是根据xml的waypoints生成遵守交通规则的全局路径, ego会根据这些密集的点位进行导航任务
@@ -169,6 +190,8 @@ def interpolate_trajectory(world, waypoints_trajectory, hop_resolution=1.0):
     '''
     # carla 0.9.12
     grp = GlobalRoutePlanner(world.get_map(), hop_resolution)
+    # 修正图边权重为实际几何距离，解决分叉路口不选最短路径的问题
+    _fix_grp_graph_weights(grp)
     # Obtain route plan
     route = []
     # 遍历稀疏航点列表，每次处理相邻的两个点。

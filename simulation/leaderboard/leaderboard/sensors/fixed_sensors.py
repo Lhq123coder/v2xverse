@@ -1,4 +1,6 @@
+import math
 import pathlib
+import pdb
 import carla
 import json
 import cv2
@@ -33,6 +35,16 @@ TPE = {
     carla.CityObjectLabel.Walls: "Wall"
 }
 
+def draw_location_debug(location, world=None, color=carla.Color(255, 0, 0), life_time=100):
+    if world is None:
+        world = CarlaDataProvider.get_world()
+    
+    world.debug.draw_point(
+        location,
+        size=0.2,  # 大小
+        color=color, # 颜色
+        life_time=life_time # 持续时间
+    )
 
 def get_rsu_point(vehicle, height=7.5, lane_side='right', distance=12):
     """
@@ -62,6 +74,7 @@ def get_rsu_point(vehicle, height=7.5, lane_side='right', distance=12):
         spawn_loc, _ = get_location_in_distance_from_wp(spawn_point, distance, False, direction)
     else:
         spawn_loc, _ = get_location_in_distance_from_wp_left(spawn_point, distance, False, direction)
+    # print(spawn_loc)
     return carla.Location(
         x=spawn_loc.x,
         y=spawn_loc.y,
@@ -594,6 +607,7 @@ class SensorUnit(object):
 
     def tick(self):
         if not self.deleted:
+            # print(self.sensor_interface._new_data_buffers.qsize())
             return self.sensor_interface.get_data()
         return None
 
@@ -853,6 +867,7 @@ class RoadSideUnit(SensorUnit):
                 "camera_rear_intrinsics": self.intrinsics,
                 "camera_rear_extrinsics": self.lidar2rear
             }
+            print(cur_lidar_pose)
             results["measurements"] = data
             return results
         except:
@@ -863,6 +878,7 @@ class RoadSideUnit(SensorUnit):
         """
         tick the data each step and store them in the correct directory.
         """
+        # pdb.trace()
         if frame is not None and self.save_path is not None:
             # read the data from sensor
             input_data = self.sensor_interface.get_data()
@@ -1134,3 +1150,310 @@ class RoadSideUnit(SensorUnit):
         corner_area = cv2_subpixel(corners[:, :2])
 
         return corner_area
+
+
+class CAVUnit(SensorUnit):
+    """
+    Vehicle-mounted cooperative sensor unit (CAV).
+    Unlike RoadSideUnit, sensors are attached to the target vehicle
+    and use ego-style mounting positions and orientations.
+    """
+    def __init__(self, save_path, id=0, is_None=False, use_semantic=True):
+        super().__init__(save_path, id, use_semantic=use_semantic)
+        self.name = "cav"
+        self.id = id
+        self.parent_vehicle = None
+        self.sensor_interface = SensorInterface()
+        self._3d_bb_distance = 85
+        if is_None:
+            return
+        self._rgb_sensor_data = {"width": 800, "height": 600, "fov": 100}
+        self._sensor_data = self._rgb_sensor_data.copy()
+
+    def pose_def(self, lidar_z=1.9):
+        """
+        Sensor positions relative to the vehicle body frame,
+        consistent with ego vehicle sensor setup.
+        lidar_z: height of lidar sensor relative to vehicle center (default: 1.9m)
+        """
+        self.lidar_pose = carla.Transform(
+            carla.Location(x=1.3, y=0.0, z=lidar_z),
+            carla.Rotation(roll=0.0, pitch=0.0, yaw=-90.0))
+        self.camera_front_pose = carla.Transform(
+            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Rotation(roll=0.0, pitch=0.0, yaw=0.0))
+        self.camera_rear_pose = carla.Transform(
+            carla.Location(x=-1.3, y=0.0, z=2.3),
+            carla.Rotation(roll=0.0, pitch=0.0, yaw=180.0))
+        self.camera_left_pose = carla.Transform(
+            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Rotation(roll=0.0, pitch=0.0, yaw=-60.0))
+        self.camera_right_pose = carla.Transform(
+            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Rotation(roll=0.0, pitch=0.0, yaw=60.0))
+        return
+
+    def sensors(self, results=None, lidar_z=None):
+        """
+        Override parent method to support dynamic lidar_z parameter.
+        """
+        if not isinstance(results, list):
+            results = []
+        
+        # Call pose_def with lidar_z parameter
+        if lidar_z is not None:
+            self.pose_def(lidar_z=lidar_z)
+        else:
+            self.pose_def()
+        
+        # Get base sensor list from parent (lidar + cameras)
+        sensor_list = super().sensors(results=results)
+        
+        # Add IMU sensor (same as ego vehicle) to get accurate compass
+        sensor_list.append({
+            "type": "sensor.other.imu",
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "id": "imu",
+        })
+        return sensor_list
+
+    def setup_sensors(self, parent=None, spawn_point=None, lidar_z=None):
+        """
+        Create and attach sensors to the parent vehicle.
+        Lidar blueprint parameters match ego vehicle settings in agent_wrapper.py
+        (lower_fov=-30, points_per_second=500000) instead of RSU defaults
+        (lower_fov=-80, points_per_second=1000000).
+        
+        Args:
+            parent: parent vehicle actor to attach sensors to
+            spawn_point: spawn location if not attaching to vehicle
+            lidar_z: height of lidar sensor (default: 1.9m)
+        """
+        self._cav_loc = carla.Location()
+        if parent is not None:
+            if isinstance(parent, carla.Actor):
+                self._cav_loc = parent.get_location()
+            self.parent_vehicle = parent
+        elif spawn_point is not None:
+            self._cav_loc = spawn_point
+
+        bp_library = CarlaDataProvider.get_world().get_blueprint_library()
+        for sensor_spec in self.sensors(lidar_z=lidar_z):
+            bp = bp_library.find(str(sensor_spec['type']))
+            if sensor_spec['type'].startswith('sensor.camera.semantic_segmentation'):
+                bp.set_attribute('image_size_x', str(sensor_spec['width']))
+                bp.set_attribute('image_size_y', str(sensor_spec['height']))
+                bp.set_attribute('fov', str(sensor_spec['fov']))
+                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.camera.depth'):
+                bp.set_attribute('image_size_x', str(sensor_spec['width']))
+                bp.set_attribute('image_size_y', str(sensor_spec['height']))
+                bp.set_attribute('fov', str(sensor_spec['fov']))
+                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.camera'):
+                bp.set_attribute('image_size_x', str(sensor_spec['width']))
+                bp.set_attribute('image_size_y', str(sensor_spec['height']))
+                bp.set_attribute('fov', str(sensor_spec['fov']))
+                bp.set_attribute('lens_circle_multiplier', str(1.0))
+                bp.set_attribute('lens_circle_falloff', str(1.0))
+                bp.set_attribute('chromatic_aberration_intensity', str(0.5))
+                bp.set_attribute('chromatic_aberration_offset', str(0))
+                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.lidar.ray_cast_semantic'):
+                bp.set_attribute('range', str(85))
+                bp.set_attribute('rotation_frequency', str(20))
+                bp.set_attribute('channels', str(32))
+                bp.set_attribute('upper_fov', str(10))
+                bp.set_attribute('lower_fov', str(-30))
+                bp.set_attribute('points_per_second', str(250000))
+                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.lidar'):
+                # print("###########################")
+                bp.set_attribute('range', str(85))
+                bp.set_attribute('rotation_frequency', str(20))
+                bp.set_attribute('channels', str(64))
+                bp.set_attribute('upper_fov', str(10))
+                bp.set_attribute('lower_fov', str(-30))
+                bp.set_attribute('points_per_second', str(500000))
+                bp.set_attribute('atmosphere_attenuation_rate', str(0.004))
+                bp.set_attribute('dropoff_general_rate', str(0))
+                bp.set_attribute('dropoff_intensity_limit', str(0.8))
+                bp.set_attribute('dropoff_zero_intensity', str(0.4))
+                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.other.radar'):
+                bp.set_attribute('horizontal_fov', str(sensor_spec['fov']))
+                bp.set_attribute('vertical_fov', str(sensor_spec['fov']))
+                bp.set_attribute('points_per_second', '1500')
+                bp.set_attribute('range', '100')
+                sensor_location = carla.Location(x=sensor_spec['x'],
+                                                    y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+            elif sensor_spec['type'].startswith('sensor.other.gnss'):
+                bp.set_attribute('noise_alt_bias', str(0.0))
+                bp.set_attribute('noise_lat_bias', str(0.0))
+                bp.set_attribute('noise_lon_bias', str(0.0))
+                sensor_location = carla.Location(x=sensor_spec['x'],
+                                                    y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation()
+            elif sensor_spec['type'].startswith('sensor.other.imu'):
+                bp.set_attribute('noise_accel_stddev_x', str(0.001))
+                bp.set_attribute('noise_accel_stddev_y', str(0.001))
+                bp.set_attribute('noise_accel_stddev_z', str(0.015))
+                bp.set_attribute('noise_gyro_stddev_x', str(0.001))
+                bp.set_attribute('noise_gyro_stddev_y', str(0.001))
+                bp.set_attribute('noise_gyro_stddev_z', str(0.001))
+                sensor_location = carla.Location(x=sensor_spec['x'],
+                                                    y=sensor_spec['y'],
+                                                    z=sensor_spec['z'])
+                sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'],
+                                                    roll=sensor_spec['roll'],
+                                                    yaw=sensor_spec['yaw'])
+
+            sensor_transform = carla.Transform(sensor_location, sensor_rotation)
+
+            if parent is not None:
+                sensor = CarlaDataProvider.get_world().spawn_actor(bp, sensor_transform, attach_to=parent)
+            elif spawn_point is not None:
+                sensor_transform = carla.Transform(
+                    carla.Location(
+                        sensor_transform.location.x + spawn_point.x,
+                        sensor_transform.location.y + spawn_point.y,
+                        sensor_transform.location.z + spawn_point.z
+                    ),
+                    sensor_transform.rotation
+                )
+                sensor = CarlaDataProvider.get_world().spawn_actor(bp, sensor_transform)
+            else:
+                sensor = CarlaDataProvider.get_world().spawn_actor(bp, sensor_transform)
+
+            sensor.listen(CallBack(self.name + "_{}_".format(self.id) + sensor_spec['id'], sensor_spec['type'], sensor, self.sensor_interface))
+            self._sensors_list.append(sensor)
+
+    def process(self, input_data, is_train=False):
+        """
+        Process raw sensor data from the CAV.
+        Returns data in the same format as RoadSideUnit.process()
+        but with proper vehicle-frame coordinates and heading.
+        """
+        rgb_data = {}
+        results = {}
+        
+        try:
+            for pos in ["front", "left", "right", "rear"]:
+                rgb_data[pos] = cv2.cvtColor(
+                    input_data["cav_{0}_rgb_{1}".format(self.id, pos)][1][:, :, :3],
+                    cv2.COLOR_BGR2RGB
+                )
+                name_save = "rgb_" + pos
+                results[name_save] = rgb_data[pos]
+
+            # Get raw lidar data (in sensor local coordinate frame)
+            lidar_raw = input_data["cav_{0}_lidar".format(self.id)][1]
+            # results["lidar"] = input_data["cav_{0}_lidar".format(self.id)][1]
+
+            if not is_train:
+                bb_3d = self._get_3d_bbs(max_distance=self._3d_bb_distance)
+                results["3d_bbs"] = bb_3d
+                results["actors_data"] = self.collect_actor_data()
+
+            # Get compass from IMU sensor (same as ego vehicle)
+            imu_data = input_data["cav_{0}_imu".format(self.id)][1]
+            compass = imu_data[-1]
+            if math.isnan(compass):
+                compass = 0.0
+
+            # Get vehicle world pose
+            if self.parent_vehicle is not None:
+                vehicle_transform = self.parent_vehicle.get_transform()
+                vehicle_loc = vehicle_transform.location
+
+                results["lidar"] = lidar_raw
+                
+                # print(f"[CAV {self.id}] yaw={vehicle_transform.rotation.yaw:.1f}° "
+                #       f"compass(IMU)={compass:.3f} "
+                #       f"-rad(yaw)={-np.radians(vehicle_transform.rotation.yaw):.3f} "
+                #       f"loc=({vehicle_loc.x:.1f},{vehicle_loc.y:.1f})")
+            else:
+                vehicle_loc = self._cav_loc
+                if math.isnan(compass) or compass == 0.0:
+                    compass = 0.0
+                results["lidar"] = lidar_raw
+
+            # Update location for collect_actor_data distance filtering
+            self._cav_loc = vehicle_loc
+
+            # Compute lidar pose in world coordinate
+            cur_lidar_pose = carla.Location(
+                x=self.lidar_pose.location.x,
+                y=self.lidar_pose.location.y,
+                z=self.lidar_pose.location.z,
+                )
+            if self.parent_vehicle is not None:
+                vehicle_transform.transform(cur_lidar_pose)
+            else:
+                cur_lidar_pose.x += vehicle_loc.x
+                cur_lidar_pose.y += vehicle_loc.y
+                cur_lidar_pose.z += vehicle_loc.z
+            
+            # Compute camera intrinsic and extrinsic params
+            self.intrinsics = get_camera_intrinsic(self._rgb_sensor_data)
+            self.lidar2front = get_camera_extrinsic(self.camera_front_pose, self.lidar_pose)
+            self.lidar2left = get_camera_extrinsic(self.camera_left_pose, self.lidar_pose)
+            self.lidar2right = get_camera_extrinsic(self.camera_right_pose, self.lidar_pose)
+            self.lidar2rear = get_camera_extrinsic(self.camera_rear_pose, self.lidar_pose)
+            
+            data = {
+                "gps_x": -vehicle_loc.y,
+                "gps_y": vehicle_loc.x,
+                "x": vehicle_loc.x,
+                "y": vehicle_loc.y,
+                "theta": compass,
+                "lidar_pose_x": cur_lidar_pose.x,
+                "lidar_pose_y": cur_lidar_pose.y,
+                "lidar_pose_z": cur_lidar_pose.z,
+                "lidar_pose_gps_x": -cur_lidar_pose.y,
+                "lidar_pose_gps_y": cur_lidar_pose.x,
+                "camera_front_intrinsics": self.intrinsics,
+                "camera_front_extrinsics": self.lidar2front,
+                "camera_left_intrinsics": self.intrinsics,
+                "camera_left_extrinsics": self.lidar2left,
+                "camera_right_intrinsics": self.intrinsics,
+                "camera_right_extrinsics": self.lidar2right,
+                "camera_rear_intrinsics": self.intrinsics,
+                "camera_rear_extrinsics": self.lidar2rear,
+            }
+            results["measurements"] = data
+            draw_location_debug(cur_lidar_pose, life_time=0.2)
+            return results
+        except:
+            print('CAV process data error')
+            return None

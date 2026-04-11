@@ -12,6 +12,7 @@ Wrapper for autonomous agents required for tracking and checking of used sensors
 from __future__ import print_function
 import math
 import os
+import pdb
 import time
 
 import carla

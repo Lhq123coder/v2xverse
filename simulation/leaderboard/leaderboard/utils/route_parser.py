@@ -15,7 +15,7 @@ from typing import List
 import carla
 from agents.navigation.local_planner import RoadOption
 from srunner.scenarioconfigs.route_scenario_configuration import RouteScenarioConfiguration
-from leaderboard.utils.intersect_trace import opendrive_to_carla_transform
+from leaderboard.utils.intersect_trace import get_transform
 
 # TODO  check this threshold, it could be a bit larger but not so large that we cluster scenarios.
 TRIGGER_THRESHOLD = 2.0  # Threshold to say if a trigger position is new or repeated, works for matching positions
@@ -38,12 +38,7 @@ WEATHERS = {
         '13': carla.WeatherParameters.SoftRainNoon,
         '14': carla.WeatherParameters.SoftRainSunset,
 }
-def get_transform(position_info):
-    x, y, z = position_info['coord']
-    wp_position = opendrive_to_carla_transform(
-        x, y, z, position_info['heading']
-    )
-    return wp_position
+
 
 
 '''
@@ -85,7 +80,7 @@ class RouteParser(object):
         with open(scenarios_v2x, 'r') as f:
             scenarios_v2x_dict = json.loads(f.read(), object_pairs_hook=OrderedDict)
 
-        return scenarios_v2x_dict
+        return scenarios_v2x_dict['scenes'][0]
 
     @staticmethod
     def parse_routes_file(route_filename, scenario_file, scenario_v2x_data=None, single_route=None):
@@ -98,77 +93,99 @@ class RouteParser(object):
         """
 
         list_route_descriptions = []
-        tree = ET.parse(route_filename)
+        # tree = ET.parse(route_filename)
         # 遍历XML树中的所有 "route" 标签。
-        for route in tree.iter("route"):
+        # for route in tree.iter("route"):
 
-            route_id = route.attrib['id']
-            if single_route and route_id != single_route:
-                continue
+            # route_id = route.attrib['id']
+            # if single_route and route_id != single_route:
+            #     continue
 
-            new_config = RouteScenarioConfiguration()
-            new_config.town = route.attrib['town']
-            new_config.name = "RouteScenario_{}".format(route_id)
-            new_config.weather = RouteParser.parse_weather(route) # default: parse_weather(route)
-            new_config.scenario_file = scenario_file
+        ####### 获取场景 的起点， 终点，occludee 和 occluder ######
+        # 起点
 
-            ########### 更改场景 的起点
-            '''
-            waypoint_start = None
-            if scenario_v2x_data is not None:
-                waypoint_ego = scenario_v2x_data['actor_list'][0]['waypoint']
-                x, y, z = waypoint_ego['coord']
-                z += 0.2 if waypoint_ego['lane_type'] == 'sidewalk' else 0.0
-                
-                waypoint_start = carla.Location(x, -y, z+0.3)
-                # waypoint_start = waypoint_start.previous(30)
-            '''
-            #################################
-            ####### v2 获取场景 的起点，occludee 和 occluder ######
-            # 起点
-            waypoint_info = scenario_v2x_data['actor_list'][0]['waypoint']
-            '''
-            x, y, z = waypoint_info['coord']
-            trigger_position = opendrive_to_carla_transform(
-                x, y, z, waypoint_info['heading']
-            )
-            '''
-            conflict_trigger_position = get_transform(waypoint_info)
-            print(f"场景 二阶段 触发点: {conflict_trigger_position}")
-            scenario_v2x_data['conflict_trigger_position'] = conflict_trigger_position
+        new_config = RouteScenarioConfiguration()
+        # new_config.town = route.attrib['town']
+        new_config.town = scenario_v2x_data['town_name']
+        new_config.name = "RouteScenario_{}".format(scenario_v2x_data['id'])
+        new_config.weather = RouteParser.parse_scen_weather(scenario_v2x_data) # default: parse_weather(route)
+        
+        new_config.scenario_file = scenario_file
 
-            # 遮挡 and 被遮挡
-            occluder_data_id = scenario_v2x_data['occlusion_pairs'][0][0]
-            occluder_info = scenario_v2x_data['actor_list'][occluder_data_id]
-            if "virtual" not in occluder_info['type_id']:
-                occluder_transform = get_transform(occluder_info['waypoint'])
-                scenario_v2x_data['occluder_transform'] = occluder_transform
-                scenario_v2x_data['occluder_blueprint_name'] = occluder_info['type_id']
-            else: 
-                scenario_v2x_data['occluder_transform'] = None
-            occludee_data_id = scenario_v2x_data['occlusion_pairs'][0][1]
-            occludee_info = scenario_v2x_data['actor_list'][occludee_data_id]
-            occludee_transform = get_transform(occludee_info['waypoint'])
-            scenario_v2x_data['occludee_transform'] = occludee_transform
-            scenario_v2x_data['occludee_blueprint_name'] = occludee_info['type_id']
 
-            #################################
-            # 初始化一个空列表，用于存储这条路线的所有航点（waypoint 的key的信息）。
-            waypoint_list = []  # the list of waypoints that can be found on this route
-            for waypoint in route.iter('waypoint'):
-                waypoint_list.append(carla.Location(x=float(waypoint.attrib['x']),
-                                                    y=float(waypoint.attrib['y']),
-                                                    z=float(waypoint.attrib['z'])))
-            if conflict_trigger_position is not None:
-                waypoint_list[0] = conflict_trigger_position.location
+        waypoint_info = scenario_v2x_data['actor_list'][0]['waypoint']
+        '''
+        x, y, z = waypoint_info['coord']
+        trigger_position = opendrive_to_carla_transform(
+            x, y, z, waypoint_info['heading']
+        )
+        '''
+        # end_point_list = scenario_v2x_data['end_point']
+        trigger_position = get_transform(waypoint_info)
+        end_position = get_transform(scenario_v2x_data['actor_list'][0]['end_point'])
+        print(f"场景触发点, 结束点: {trigger_position, end_position}")
+        scenario_v2x_data['trigger_position'] = trigger_position
 
-            # print(f"ego起点: {waypoint_list[0]}")
-            # 将解析出的航点列表赋值给配置对象的 'trajectory' 属性。
-            new_config.trajectory = waypoint_list
+        # 遮挡 and 被遮挡
+        occluder_data_id = scenario_v2x_data['occluder_id']
+        occluder_info = scenario_v2x_data['actor_list'][occluder_data_id]
+        if "virtual" not in occluder_info['type_id']:
+            occluder_transform = get_transform(occluder_info['waypoint'])
+            scenario_v2x_data['occluder_transform'] = occluder_transform
+            scenario_v2x_data['occluder_speed'] = occluder_info['speed']
+            scenario_v2x_data['occluder_transform_end'] = get_transform(scenario_v2x_data['actor_list'][occluder_data_id]['end_point'])
+            scenario_v2x_data['occluder_blueprint_name'] = occluder_info['type_id']
+        else: 
+            scenario_v2x_data['occluder_transform'] = None
+        occludee_data_id = scenario_v2x_data['occludee_id']
+        occludee_info = scenario_v2x_data['actor_list'][occludee_data_id]
+        occludee_transform = get_transform(occludee_info['waypoint'])
+        scenario_v2x_data['occludee_transform'] = occludee_transform
+        scenario_v2x_data['occludee_speed'] = occludee_info['speed']
+        scenario_v2x_data['occludee_transform_end'] = get_transform(scenario_v2x_data['actor_list'][occludee_data_id]['end_point'])
+        scenario_v2x_data['occludee_blueprint_name'] = occludee_info['type_id']
 
-            list_route_descriptions.append(new_config)
+        scenario_v2x_data['npc_transform_list'] = []
+        for actor in scenario_v2x_data['actor_list']:
+            # actor_id = actor['id']
+            if actor['id'] not in [0, occludee_data_id, occluder_data_id]:
+                actor_speed = actor['speed']
+                actor_transform = get_transform(actor['waypoint']) # 静态位置
+                actor_transform_end = get_transform(actor['end_point']) # 静态位置
+                scenario_v2x_data['npc_transform_list'].append([actor_speed, actor['type_id'], 
+                                                                actor_transform, actor_transform_end])
+
+
+        #################################
+        # 初始化一个空列表，用于存储这条路线的所有航点（waypoint 的key的信息）。
+        waypoint_list = []  # the list of waypoints that can be found on this route
+        if trigger_position is not None:
+            waypoint_list.append(trigger_position.location)
+            waypoint_list.append(end_position.location)
+
+        print(waypoint_list)
+
+        # print(f"ego起点: {waypoint_list[0]}")
+        # 将解析出的航点列表赋值给配置对象的 'trajectory' 属性。
+        new_config.trajectory = waypoint_list
+
+        list_route_descriptions.append(new_config)
 
         return list_route_descriptions
+
+    @staticmethod
+    def parse_scen_weather(scen):
+        """
+        Returns one of the 14 preset weather condition. If the route
+        has no weather attribute, the default one is triggered.
+        """
+
+        if 'weather' not in scen:
+            weather = carla.WeatherParameters(sun_altitude_angle=70, cloudiness=30)
+        else:
+            weather = WEATHERS[scen['weather']]
+
+        return weather
 
     @staticmethod
     def parse_weather(route):

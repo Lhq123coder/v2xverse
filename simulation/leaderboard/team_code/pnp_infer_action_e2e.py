@@ -521,20 +521,20 @@ class PnP_infer():
 
 		### load data for perception
 		extra_source = {}
-		# actors_data = self.collect_actor_data()
-		# for data in car_data_raw + rsu_data_raw:
-		# 	data['actors_data'] = actors_data
+		actors_data = self.collect_actor_data()
+		for data in car_data_raw + rsu_data_raw:
+			data['actors_data'] = actors_data
 		extra_source['car_data'] = car_data_raw
 		extra_source['rsu_data'] = rsu_data_raw
 		data = self.perception_dataloader.__getitem__(idx=None, extra_source=extra_source)
 		batch_data_perception = [data]
-		batch_data_perception = self.perception_dataloader.collate_batch_test(batch_data_perception, online_eval_only=True)
+		batch_data_perception = self.perception_dataloader.collate_batch_test(batch_data_perception, online_eval_only=False)
 		batch_data_perception = train_utils.to_device(batch_data_perception, self.device)
 		
 		infer_result = inference_utils.inference_intermediate_fusion_multiclass(batch_data_perception,
 														self.perception_model,
 														self.perception_dataloader,
-														online_eval_only=True)
+														online_eval_only=False)
 
 		############## end2end output ###########################
 		output_dict = OrderedDict()
@@ -542,7 +542,7 @@ class PnP_infer():
 			output_dict[cav_id] = self.perception_model(cav_content)
 		pred_box_tensor, pred_score, gt_box_tensor = \
 			self.perception_dataloader.post_process_multiclass(batch_data_perception,
-								output_dict, online_eval_only=True)
+								output_dict, online_eval_only=False)
 		infer_result = {"pred_box_tensor" : pred_box_tensor, \
 						"pred_score" : pred_score, \
 						"gt_box_tensor" : gt_box_tensor}
@@ -566,15 +566,31 @@ class PnP_infer():
 		if not os.path.exists(folder_path):
 			os.mkdir(folder_path)
 
-		# if step % 60 == 0:
-			# vis_save_path = os.path.join(folder_path, 'bev_%05d.png' % step)
-			# simple_vis_multiclass.visualize(infer_result,
-			# 					batch_data_perception['ego'][
-			# 						'origin_lidar'][0],
-			# 					self.config['perception']['perception_hypes']['postprocess']['gt_range'],
-			# 					vis_save_path,
-			# 					method='bev',
-			# 					left_hand=False)
+		################# 以下内容原本没有 存储ego，cp，gt ###########################
+		#下三条内容属于自行添加
+		# bbox_folder_path = os.path.join(folder_path, 'birdview')
+		# if not os.path.exists(bbox_folder_path):
+		# 	os.mkdir(bbox_folder_path)
+		# # 原：if内容注释，用于画鸟瞰图bbox
+		# if step % self.skip_frames == 0:
+		# 	# vis_save_path = os.path.join(folder_path, 'bev_%05d.png' % step) 原
+		# 	vis_save_path = os.path.join(bbox_folder_path, 'bev_%05d.png' % step)
+		# 	simple_vis_multiclass_ego.visualize(infer_result,
+		# 						batch_data_perception['ego']['origin_lidar'][0],
+		# 						self.config['perception']['perception_hypes']['postprocess']['gt_range'],
+		# 						vis_save_path,
+		# 						method='bev',
+		# 						left_hand=False)
+		############################################################
+		# if step % 4 == 0:
+		vis_save_path = os.path.join(folder_path, 'bev_%05d.png' % step)
+		simple_vis_multiclass.visualize(infer_result,
+							batch_data_perception['ego'][
+								'origin_lidar'][0],
+							self.config['perception']['perception_hypes']['postprocess']['gt_range'],
+							vis_save_path,
+							method='bev',
+							left_hand=True)
 
 		### filte out ego box
 		if not infer_result['pred_box_tensor'] is None:

@@ -187,6 +187,7 @@ class ScenarioManager(object):
             # Agent take action (eg. save data/produce control signal)
             try:
                 ego_action = self._agent()
+                # print(f"ego_action: {ego_action}")
 
             # Special exception inside the agent that isn't caused by the agent
             except SensorReceivedNoData as e:
@@ -284,7 +285,7 @@ class ScenarioManager(object):
                 # if none of the ego vehicle is alive
                 ego_trans = self.prev_ego_trans
             # pdb.set_trace()
-            spectator.set_transform(carla.Transform(ego_trans.location + carla.Location(z=50),
+            spectator.set_transform(carla.Transform(ego_trans.location + carla.Location(z=40), # 每帧更新
                                                         carla.Rotation(pitch=-90)))
 
         if self._running and self.get_running_status():

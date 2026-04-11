@@ -358,7 +358,8 @@ class LeaderboardEvaluator(object):
             # agent_class_name for example 'AutoPilot', 'PnP_Agent' .etc
             agent_class_name = getattr(self.module_agent, 'get_entry_point')()
             self.agent_instance = getattr(self.module_agent, agent_class_name)(args.agent_config, 
-                                                                               self.ego_vehicles_num)
+                                                                               self.ego_vehicles_num,
+                                                                               self.scenario_v2x_data)
             config.agent = self.agent_instance
             if hasattr(self.agent_instance, "get_save_path"):
                 print("Data Generation Confirmed!")
@@ -442,7 +443,7 @@ class LeaderboardEvaluator(object):
                 [tf.freeze(True) for tf in self.world.get_actors().filter("*traffic_light*") if hasattr(tf,"freeze")]
 
             scenario = RouteScenario(world=self.world, config=config, debug_mode=args.debug, ego_vehicles_num=self.ego_vehicles_num, \
-                                    log_dir=log_dir, scenario_parameter=scenario_parameter, scenario_v2x_data = self.scenario_v2x_data, occlusion_pairs = self.agent_instance.occlusion_pairs)
+                                    log_dir=log_dir, scenario_parameter=scenario_parameter, scenario_v2x_data = self.scenario_v2x_data) # , occlusion_pairs = self.agent_instance.occlusion_pairs
             config.trajectory=scenario.get_new_config_trajectory()
             if self.ego_vehicles_num != 1 :
                 for j in range(self.ego_vehicles_num):

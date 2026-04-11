@@ -13,6 +13,7 @@ from __future__ import print_function
 
 import math
 import os
+import sys
 import xml.etree.ElementTree as ET
 import numpy.random as random
 import torch
@@ -31,7 +32,11 @@ from srunner.scenariomanager.scenarioatomics.atomic_behaviors import Idle, Scena
 from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
 from srunner.scenarios.basic_scenario import BasicScenario
 
-from srunner.scenarios.JunctionSame import JunctionSame
+from srunner.scenarios.jun_left_straight import JunLeftStraight
+from srunner.scenarios.jun_straight_straight import JunStraight
+from srunner.scenarios.jun_ramp import JunRamp
+from srunner.scenarios.jun_ped_crosswalk import JunPedCrossWalk
+from srunner.scenarios.straight_ped_crosslane import StraightPedCrossLane
 
 from srunner.scenariomanager.scenarioatomics.atomic_criteria import (CollisionTest,
                                                                      InRouteTest,
@@ -42,10 +47,10 @@ from srunner.scenariomanager.scenarioatomics.atomic_criteria import (CollisionTe
                                                                      ActorSpeedAboveThresholdTest)
 from srunner.tools.scenario_helper import get_location_in_distance_from_wp
 
-from leaderboard.utils.intersect_trace import (looking_path, 
-                                               get_route, 
-                                               get_waypoint_before_distance, 
-                                               get_waypoint_next_distance,
+from leaderboard.utils.intersect_trace import (get_route,  # veh
+                                               generate_pedestrian_trace, # ped
+                                               get_waypoint_before_distance,  # veh
+                                               get_location_before_distance_geom, # ped
                                                draw_path,
                                                predict_time_with_kinematics)
 
@@ -61,7 +66,11 @@ SECONDS_GIVEN_PER_METERS = 0.8 # for timeout
 INITIAL_SECONDS_DELAY = 8.0
 
 NUMBER_CLASS_TRANSLATION = {
-    "Scenario2": JunctionSame,
+    "Scenario1": JunStraight,
+    "Scenario2": JunLeftStraight,
+    "Scenario3": JunPedCrossWalk,
+    "Scenario4": StraightPedCrossLane,
+    "Scenario5": JunRamp
 }
 
 
@@ -165,7 +174,7 @@ class RouteScenario(BasicScenario):
 
     category = "RouteScenario"
 
-    def __init__(self, world, config, debug_mode=0, criteria_enable=True, ego_vehicles_num=1,log_dir=None, scenario_parameter=None, scenario_v2x_data=None, occlusion_pairs = None, trigger_distance=10):
+    def __init__(self, world, config, debug_mode=0, criteria_enable=True, ego_vehicles_num=1,log_dir=None, scenario_parameter=None, scenario_v2x_data=None, trigger_distance=10):
         """
         Setup all relevant parameters and create scenarios along route
 
@@ -202,7 +211,7 @@ class RouteScenario(BasicScenario):
 
         self.route_scenario_dic = {}
         self.scenario_v2x_data = scenario_v2x_data
-        self.occlusion_pairs = occlusion_pairs
+        # self.occlusion_pairs = occlusion_pairs
 
         # self.conflict_point = None
         # self.occludee_trace = None
@@ -221,7 +230,7 @@ class RouteScenario(BasicScenario):
         ego_vehicles = self._update_ego_vehicle(world)
 
         # 更新 ego 最大速度，根据道路限速设置
-        config.agent.config['control']['max_speed'] = (ego_vehicles[0].get_speed_limit() - 6) / 3.6
+        # config.agent.config['control']['max_speed'] = (ego_vehicles[0].get_speed_limit() - 6) / 3.6
         print(f"ego 最大速度 : {config.agent.config['control']['max_speed']}")
 
         # update ego_num, for some ego may fail to spawn
@@ -232,8 +241,12 @@ class RouteScenario(BasicScenario):
                                                     self.sampled_scenarios_definitions,
                                                     timeout=self.timeout,
                                                     debug_mode=debug_mode>1)
-
-        
+    
+        # vehicles=world.get_actors().filter('vehicle.*')
+        # for key, value in self.scenario_v2x_data['vehcile_id'].items():
+        #     print(key, value)
+        # # print(self.scenario_v2x_data['vehcile_id'])
+        # sys.exit()
         super(RouteScenario, self).__init__(name=config.name,
                                             ego_vehicles=ego_vehicles,
                                             config=config,
@@ -527,9 +540,9 @@ class RouteScenario(BasicScenario):
 
         # 生成冲突场景前的位置
         elevate_waypoint = world.get_map().get_waypoint(trajectory[0][0])
-        elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 13)
+        elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 5)
         print("ego位置更新:{}".format(elevate_waypoint_refresh.transform))
-        scenario_trigger_position = get_waypoint_before_distance(elevate_waypoint, 11)
+        scenario_trigger_position = get_waypoint_before_distance(elevate_waypoint, 5)
         # scenario_trigger_position = elevate_waypoint_refresh
         self.scenario_v2x_data['trigger_position'] = scenario_trigger_position.transform
         print("场景 一阶段 触发点:{}".format(elevate_waypoint_refresh.transform))
@@ -548,67 +561,60 @@ class RouteScenario(BasicScenario):
 
              #### 更新occluder的起始位置并配置路线
             if self.scenario_v2x_data['occluder_transform']:
-                occluder_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occluder_transform'].location) # 静态位置
+                occluder_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occluder_transform'].location,
+                                                                # project_to_road=True,
+                                                                lane_type=carla.LaneType.Any,) # 场景开始位置
                 
-                occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = 13)  # 动态 起始位置
-                occluder_next_waypoint = get_waypoint_next_distance(occluder_waypoint, distance = 20)   # 动态 结束位置
-                self.scenario_v2x_data['occluder_transform'] = occluder_previou_waypoint.transform
-                occluder_path = get_route(grp, occluder_previou_waypoint.transform.location, occluder_next_waypoint.transform.location)
-                self.scenario_v2x_data['occluder_trace'] = occluder_path
-                draw_path(world, occluder_path, carla.Color(r=255, g=255, b=0))
+                occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = int(self.scenario_v2x_data['occluder_speed']))  #  起始位置
+                occluder_previou_waypoint = occluder_waypoint
+                # world.debug.draw_point(occluder_waypoint.transform.location, size=0.2, color=carla.Color(r=255, g=255, b=0), life_time=5000.0)
+                # world.debug.draw_point(occluder_previou_waypoint.transform.location, size=0.2, color=carla.Color(r=255, g=255, b=0), life_time=5000.0)
+                
+                occluder_next_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occluder_transform_end'].location) # 终点位置
+                # world.debug.draw_point(occluder_next_waypoint.transform.location, size=0.2, color=carla.Color(r=255, g=255, b=0), life_time=5000.0)
 
-                # 更改occludee起始位置
-                # occludee_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform'].location) # 静态位置
-                # occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = 5)  # 动态 起始位置
-                # self.scenario_v2x_data['occludee_transform'] = occludee_previou_waypoint.transform
+                self.scenario_v2x_data['occluder_transform'] = occluder_previou_waypoint.transform # 更新
+                occluder_trace = get_route(grp, occluder_previou_waypoint.transform.location, occluder_next_waypoint.transform.location)
+                self.scenario_v2x_data['occluder_trace'] = occluder_trace
+                # draw_path(world, occluder_trace, carla.Color(r=255, g=255, b=0))
 
-            if self.scenario_v2x_data is not None:
-                # occludee_waypoint = get_occludee_id(self.scenario_v2x_data)
-                occludee_waypoint = self.scenario_v2x_data['occludee_transform']
-                print(f"occludee_waypoints: {occludee_waypoint}")
-                conflict_point, occludee_trace, occludee_dest = looking_path(world, grp, occludee_waypoint, r)
+                # 更新occludee的起始位置并配置路线
+                if 'walk' in self.scenario_v2x_data['occludee_blueprint_name'] or 'crossbike' in self.scenario_v2x_data['occludee_blueprint_name']:
+                    occludee_previou_transform = get_location_before_distance_geom(self.scenario_v2x_data['occludee_transform'], distance = int(self.scenario_v2x_data['occludee_speed']))
+                    self.scenario_v2x_data['occludee_transform'] = occludee_previou_transform  # 更新
+                    occludee_trace = generate_pedestrian_trace(occludee_previou_transform.location, self.scenario_v2x_data['occludee_transform_end'].location)
+                    self.scenario_v2x_data['occludee_trace'] = occludee_trace
+                else :
+                    occludee_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform'].location) # 静态位置
+                    occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = int(self.scenario_v2x_data['occludee_speed']))  # 动态 起始位置
+                    self.scenario_v2x_data['occludee_transform'] = occludee_previou_waypoint.transform  # 更新
+                    conflict_point = self.scenario_v2x_data['conflict_point']
+                    occludee_dest = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform_end'].location) # 终点位置
+                    # world.debug.draw_point(occludee_dest.transform.location, size=0.2, color=carla.Color(r=0, g=0, b=255), life_time=5000.0)
+                    occludee_trace = get_route(grp, occludee_waypoint.transform.location, self.scenario_v2x_data['occludee_transform_end'].location)
+                    self.scenario_v2x_data['occludee_trace'] = occludee_trace
+                    self.scenario_v2x_data['occludee_dest'] = occludee_dest
+                # draw_path(world, occludee_trace, carla.Color(r=255, g=0, b=0))
+
+                # self.scenario_v2x_data['npc_list'] = []
+                a_i = 0
+                for actor in self.scenario_v2x_data['npc_transform_list']:
+                    a_i += 1
+                    _, type_id, actor_transform, actor_transform_end = actor
+                    actor_waypoint = world.get_map().get_waypoint(actor_transform.location) # 静态位置
+                    actor_dest = world.get_map().get_waypoint(actor_transform_end.location) # 终点位置
+                    actor_trace = get_route(grp, actor_waypoint.transform.location, actor_dest.transform.location)
+                    actor.append(actor_trace)
+                    # draw_path(world, actor_trace, carla.Color(r=0, g=0, b=244))
 
                 # 写入触发场景到冲突点的路段
                 ego_trace = []
-                start_flag = False
-                conflict_trigger_position_x = round(self.scenario_v2x_data['conflict_trigger_position'].location.x, 2)
-                conflict_trigger_position_y = round(self.scenario_v2x_data['conflict_trigger_position'].location.y, 2)
                 for index, wp in enumerate(r):
                     wp_x = round(wp[0].location.x, 2)
                     wp_y = round(wp[0].location.y, 2)
-                    # print(f"测试: {wp_x, wp_y}")
-                    # if (wp_x == conflict_trigger_position_x and wp_y == conflict_trigger_position_y) or (start_flag):
-                    #     start_flag = True
                     ego_trace.append((wp[0].location.x, wp[0].location.y))
-
-                    dist = wp[0].location.distance(conflict_point.transform.location)
-                    if dist <= 0.5:
-                        print("结束")
-                        break
                 
                 self.scenario_v2x_data['ego_trace'] = ego_trace
-
-                # 确定 occludee 位置
-                
-                self.scenario_v2x_data['conflict_point'] = conflict_point
-                self.scenario_v2x_data['occludee_trace'] = occludee_trace
-                self.scenario_v2x_data['occludee_dest'] = occludee_dest
-
-                '''
-                segment_distances = []
-                total_distance = 0
-                for i in range(len(ego_trace) - 1):
-                    loc1 = ego_trace[i]
-                    loc2 = ego_trace[i + 1]
-                    dist = math.sqrt(
-                        (loc1[0] - loc2[0]) ** 2 +
-                        (loc1[1] - loc2[1]) ** 2
-                    )
-                    segment_distances.append(dist)
-                    total_distance += dist
-                print(f"总长度: {total_distance}")
-                print(f"末端x, y: {ego_trace[-1]}")
-                '''
                 
 
             gps_route.append(gps)
@@ -656,17 +662,19 @@ class RouteScenario(BasicScenario):
             ego_vehicle = CarlaDataProvider.request_new_actor('vehicle.lincoln.mkz_2017',
                                                             elevate_transform,
                                                             rolename='hero_{}'.format(j))
-            print(f"ego_vehicle: {ego_vehicle.id}")
-            # 获取车辆的
-            print()
+            print(f"ego_vehicle_id: {ego_vehicle.id}")
+            extent_z = ego_vehicle.bounding_box.extent.z 
+            vehicle_height = 2 * extent_z
+            # print(f"ego高度: {vehicle_height}")
             ego_vehicles.append(ego_vehicle)
 
             # set the spectator location above the first ego vehicle
             if j==0:
                 spectator = CarlaDataProvider.get_world().get_spectator()
                 ego_trans = ego_vehicle.get_transform()
-                spectator.set_transform(carla.Transform(ego_trans.location + carla.Location(z=50),
+                spectator.set_transform(carla.Transform(ego_trans.location + carla.Location(z=40),
                                                             carla.Rotation(pitch=-90)))
+        # sys.exit()
         return ego_vehicles
 
     def _estimate_route_timeout(self):
@@ -688,24 +696,10 @@ class RouteScenario(BasicScenario):
         """
         Draw a list of waypoints at a certain height given in vertical_shift.
         """
-        print(f"全局规划的waypoints_len: {len(waypoints)}")
+        # print(f"全局规划的waypoints_len: {len(waypoints)}")
         for w in waypoints:
             wp = w[0].location + carla.Location(z=vertical_shift)
 
-            # print(f"RoadOption: {w[1]}")
-            # size = 0.2
-            # if w[1] == RoadOption.LEFT:  # Yellow
-            #     color = carla.Color(255, 255, 0)
-            # elif w[1] == RoadOption.RIGHT:  # Cyan
-            #     color = carla.Color(0, 255, 255)
-            # elif w[1] == RoadOption.CHANGELANELEFT:  # Orange
-            #     color = carla.Color(255, 64, 0)
-            # elif w[1] == RoadOption.CHANGELANERIGHT:  # Dark Cyan
-            #     color = carla.Color(0, 64, 255)
-            # elif w[1] == RoadOption.STRAIGHT:  # Gray
-            #     # 表示在 路口 (junction) 内，车辆需要选择“直行”的出口
-            #     color = carla.Color(128, 128, 128)
-            # else:  # LANEFOLLOW
             color = carla.Color(0, 255, 0) # Green
             size = 0.1
 
@@ -777,23 +771,24 @@ class RouteScenario(BasicScenario):
                                                                     'hero_{}'.format(0))
         route_var_name = "ScenarioRouteNumber{}".format(0)
         scenario_configuration.route_var_name = route_var_name
-        try:
-            # 创建场景
-            scenario_instance = scenario_class(world, 
-                                            [ego_vehicles[0]], 
-                                            scenario_configuration,
-                                            criteria_enable=False, 
-                                            scenario_v2x_data = self.scenario_v2x_data, 
-                                            occlusion_pairs = self.occlusion_pairs, 
-                                            timeout=timeout)
-            # Do a tick every once in a while to avoid spawning everything at the same time
-            if CarlaDataProvider.is_sync_mode():
-                world.tick()
-            else:
-                world.wait_for_tick()
-        except Exception as e:
-            print("Skipping scenario '{}' due to setup error: {}".format(self.scenario_v2x_data['id'], e))
-
+        # try:
+        # 创建场景
+        scenario_instance = scenario_class(world, 
+                                        [ego_vehicles[0]], 
+                                        scenario_configuration,
+                                        criteria_enable=False, 
+                                        scenario_v2x_data = self.scenario_v2x_data, 
+                                        # occlusion_pairs = self.occlusion_pairs, 
+                                        timeout=timeout)
+        # Do a tick every once in a while to avoid spawning everything at the same time
+        if CarlaDataProvider.is_sync_mode():
+            world.tick()
+        else:
+            world.wait_for_tick()
+        # except Exception as e:
+        #     print("Skipping scenario '{}' due to setup error: {}".format(self.scenario_v2x_data['id'], e))
+        print(scenario_configuration.ego_vehicle)
+        # sys.exit()
         scenario_instance_vec.append(scenario_instance)
 
         return scenario_instance_vec

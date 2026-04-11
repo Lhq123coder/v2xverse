@@ -25,7 +25,11 @@ import team_code.utils.yaml_utils as yaml_utils
 
 from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
 
-from leaderboard.sensors.fixed_sensors import RoadSideUnit, get_rsu_point
+from leaderboard.sensors.fixed_sensors import RoadSideUnit, CAVUnit, get_rsu_point
+# from leaderboard.utils.intersect_trace import get_transform
+
+from leaderboard.sensors.fixed_sensors_lhq import draw_location_debug
+
 from leaderboard.autoagents import autonomous_agent
 
 from opencood.tools import train_utils, inference_utils
@@ -87,9 +91,12 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
     Navigated by a pipline with perception then prediction, from sensor data to control signal
     """
     def __init__(self, path_to_conf_file,ego_vehicles_num=1, scenario_v2x_data = None):
-        self.occlusion_pairs = []
+        # self.occlusion_pairs = []
+        self.scenario_v2x_data=scenario_v2x_data
+        # print(f"scenario_v2x_data:{scenario_v2x_data}")
         super().__init__(path_to_conf_file=path_to_conf_file, 
                         ego_vehicles_num=ego_vehicles_num)
+        # pdb.set_trace()
         
     def setup(self, path_to_conf_file, ego_vehicles_num):
     
@@ -175,6 +182,7 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         self._route_planner.set_route(self._global_plan, True)
         self.initialized = True
         self.first_generate_rsu = True
+        self.first_generate_cav=True
         self.vehicle_num = 0
         self.step = -1
 
@@ -345,6 +353,13 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         ):  # It can happen that the compass sends nan for a few frames
             compass = 0.0
 
+        # _ego_yaw = _vehicle.get_transform().rotation.yaw
+        # _ego_loc = _vehicle.get_transform().location
+        # print(f"[EGO {vehicle_num}] yaw={_ego_yaw:.1f}° compass(IMU)={compass:.3f} "
+        #       f"-rad(yaw)={-np.radians(_ego_yaw):.3f} "
+        #       f"loc=({_ego_loc.x:.1f},{_ego_loc.y:.1f})")
+
+
         # compute lidar pose in world coordinate
         cur_lidar_pose = carla.Location(x=self.lidar_pose.location.x,
                                             y=self.lidar_pose.location.y,
@@ -409,8 +424,8 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
             "drivable_area": drivable_area
         }
         return result
-
-    def spawn_rsu(self):
+    # '''
+    def spawn_rsu_last(self):
         """
         spawn rsu and delete old ones
         """
@@ -434,7 +449,95 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
                     spawn_loc = get_rsu_point(vehicle, height=self.config['RSU']['rsu_height'], lane_side=self.config['RSU']['rsu_lane_side'], distance=self.config['RSU']['rsu_distance'])
                     self.rsu[vehicle_num].setup_sensors(parent=None, spawn_point=spawn_loc)
         return
+    # '''
+    def spawn_rsu(self, step):
+        """
+        Spawn RSU sensors at positions defined in scenario_v2x_data['rsu_list'].
+        Each entry: OrderedDict with keys 'id', 'x', 'y', 'z', etc.
+        RSU height is added from config['RSU']['rsu_height'].
+        """
+        if not self.first_generate_rsu:
+            return
+        self.first_generate_rsu = False
+
+        rsu_list = self.scenario_v2x_data.get("rsu_list", [])
+
+        self.rsu = []
+        if not rsu_list:
+            return
+
+        rsu_height = self.config['RSU'].get('rsu_height', 7.5)
+        # print(f"rsu_height : {rsu_height}")
+        for rsu_index, rsu_info in enumerate(rsu_list):
+            rsu_id = 1000 + rsu_index
+            new_rsu = RoadSideUnit(
+                save_path=None,
+                id=rsu_id,
+                is_None=False,
+                use_semantic=self.use_semantic
+            )
+            spawn_loc = carla.Location(
+                x=float(rsu_info['x']),
+                y=float(rsu_info['y']),
+                z=float(rsu_info['z']) + rsu_height
+            )
+            
+            # print(f"RSU {rsu_index} spawn at: x={spawn_loc.x:.2f}, y={spawn_loc.y:.2f}, z={spawn_loc.z:.2f}")
+            draw_location_debug(spawn_loc)
+            new_rsu.setup_sensors(parent=None, spawn_point=spawn_loc)
+            self.rsu.append(new_rsu)
+            break
+        return
+ 
+    def spawn_cav(self, step):
+        """
+        Spawn CAV sensors attached to target cooperative vehicles.
+        Uses CAVUnit with ego-style vehicle-mounted sensor configuration.
+        """
+        if not self.first_generate_cav:
+            return
+        self.first_generate_cav = False
     
+        match_id_list = []
+        for key, value in self.scenario_v2x_data['vehcile_id'].items():
+            if key in self.scenario_v2x_data["occlusion_pairs"][0][2] and value:
+                match_id_list.append(value)
+
+        self.cav = []
+        if not match_id_list:
+            return
+
+        # 提前获取世界车辆，避免在循环内重复调用拖慢帧率
+        world = CarlaDataProvider.get_world()
+        vehicles = world.get_actors().filter('vehicle.*')
+
+        # 遍历找车并挂载传感器
+        for target_id in match_id_list:
+            # 最多只生成 2 辆 CAV
+            if len(self.cav) >= 1:
+                break
+
+            for vehicle in vehicles:
+                if target_id == vehicle.id:
+                    cav_id = 2000 + len(self.cav)
+                    extent_z = vehicle.bounding_box.extent.z 
+                    vehicle_height = 2 * extent_z
+                    lidar_z = vehicle_height + 0.4
+                    print(f"Vehicle height: {vehicle_height:.2f}m, Lidar z: {lidar_z:.2f}m")
+                   
+                    # 创建标准车载 CAV
+                    new_cav = CAVUnit(
+                        save_path=None,
+                        id=cav_id,
+                        is_None=False,
+                        use_semantic=self.use_semantic
+                    )
+                    # 将传感器 attach 到目标车辆上，自动跟随车辆运动和朝向
+                    new_cav.setup_sensors(parent=vehicle, lidar_z=lidar_z)
+                    self.cav.append(new_cav)
+                    break
+        return
+
     @torch.no_grad()
     def run_step(self, input_data: dict, timestamp):
         # pdb.set_trace()
@@ -452,26 +555,43 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         self.step += 1
 
         # spawn the rsu.
-        """
-        self.spawn_rsu()
+        self.spawn_rsu(self.step)
+        self.spawn_cav(self.step)
         rsu_data = []
-        """
+        skip_frames = self.config['simulation']['skip_frames']
 
-        # If the frame is skipped.
-        if self.step % self.config['simulation']['skip_frames'] != 0 and self.step > self.config['simulation']['skip_frames']:
-            # return the previous control signal.   
+        # If the frame is skipped. return the previous control signal.   
+        if self.step % skip_frames != 0 and self.step > skip_frames:
             return self.infer.prev_control
-        """
+        
         # capture a list of sensor data from rsu
-        if self.step % self.config['RSU']['change_rsu_frame'] != 0:
-            for vehicle_num in range(self.ego_vehicles_num):
-                if CarlaDataProvider.get_hero_actor(hero_id=vehicle_num) is not None:
-                    rsu_data.append(
-                        self.rsu[vehicle_num].process(self.rsu[vehicle_num].tick(),is_train=True)
-                    )
+        if self.step > 1:
+            # RSU data
+            for rsu_sensor in self.rsu:
+                if rsu_sensor is not None:
+                    print(f"rsu取前缓存 :{rsu_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    while rsu_sensor.sensor_interface._new_data_buffers.qsize() > 1:
+                        data = rsu_sensor.tick()
+                    print(f"rsu取后缓存 :{rsu_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    rsu_data.append(rsu_sensor.process(data, is_train=True))
                 else:
                     rsu_data.append(None)
-        """
+            # CAV data
+            for cav_sensor in self.cav:
+                if cav_sensor is not None:
+                    print(f"cav取前缓存 :{cav_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    while cav_sensor.sensor_interface._new_data_buffers.qsize() > 1:
+                        data = cav_sensor.tick()
+                    print(f"cav取后缓存 :{cav_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    rsu_data.append(cav_sensor.process(data, is_train=True))
+                else:
+                    rsu_data.append(None)
+
+            # 兜底对齐：如果你后端的 MotionNet 严格要求 rsu_data 必须是固定长度（比如必须传2个），
+            # 如果没找到那么多车，用 None 补齐
+            # while len(rsu_data) < 2:
+            #     rsu_data.append(None)
+
         # capture a list of sensor data from ego vehicles 
         ego_data = [
             self.tick(input_data, vehicle_num)
@@ -484,14 +604,15 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
 
         if self.config['planning']['core_method'] == 'MotionNet':
             control_all = self.infer.get_action_from_list_inter(car_data_raw=ego_data,
-                                                            # rsu_data_raw=rsu_data,
-                                                            rsu_data_raw=[],
+                                                            rsu_data_raw=rsu_data,
+                                                            # rsu_data_raw=[],
                                                             step=self.step,
                                                             timestamp=timestamp)
 
         ### return the control signal in list format.
         # pdb.set_trace()
         return control_all
+    
 
     def destroy(self):
         try:
@@ -506,4 +627,8 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
       
     def clean_rsu(self):
         # [self.clean_rsu_single(vehicle_num) for vehicle_num in range(self.ego_vehicles_num)]
+        for cav in self.cav:
+            cav.cleanup()
+        for rsu in self.rsu:
+            rsu.cleanup()
         return

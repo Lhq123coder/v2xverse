@@ -3,6 +3,13 @@ import carla
 from agents.navigation.local_planner import RoadOption
 import numpy as np
 
+def get_transform(position_info):
+    x, y, z = position_info['coord']
+    wp_position = opendrive_to_carla_transform(
+        x, y, z + 1, position_info['heading']
+    )
+    return wp_position
+
 def opendrive_to_carla_transform(x, y, z, h, p=0, r=0):
     """Convert object's pose from OpenDRIVE (right-hand) 
     into Transform in CARLA (left-hand).
@@ -45,11 +52,35 @@ def draw_path(world, path, color=carla.Color(r=0, g=255, b=0), life_time=50000.0
     #     wp = w[0].location + carla.Location(z=0.5)
     #     size = 0.1
     #     world.debug.draw_point(wp, size=size, color=color, life_time=life_time)
+    # for w, turn in path:
+    #     wp = w.location + carla.Location(z=1)
+    #     size = 0.1
+    #     world.debug.draw_point(wp, size=size, color=color, life_time=life_time)
     for w in path:
         wp = w + carla.Location(z=1)
         size = 0.1
         world.debug.draw_point(wp, size=size, color=color, life_time=life_time)
 
+# 生成行人轨迹，起点-终点插值法
+def generate_pedestrian_trace(start_loc, end_loc, step=0.8):
+    direction = end_loc - start_loc
+    distance = math.sqrt(direction.x**2 + direction.y**2 + direction.z**2)
+    if distance < 1e-3:
+        return [start_loc]
+
+    num_points = max(2, int(distance / step) + 1)
+    trace = []
+    for i in range(num_points + 1):
+        t = i / num_points
+        loc = carla.Location(
+            x=start_loc.x + (end_loc.x - start_loc.x) * t,
+            y=start_loc.y + (end_loc.y - start_loc.y) * t,
+            z=start_loc.z + (end_loc.z - start_loc.z) * t,
+        )
+        trace.append(loc)
+    return trace
+
+# 车辆行驶路径
 def get_route(grp, start, end):
     # route = []
     # interpolated_trace = grp.trace_route(start, end)
@@ -63,6 +94,7 @@ def get_route(grp, start, end):
     # 将计算出的路径段添加到最终的路线列表中。
     for wp_tuple in interpolated_trace:
         route.append(wp_tuple[0].transform.location)
+        # route.append((wp_tuple[0].transform, wp_tuple[1])) # 改
     return route
 
 def looking_path(world, grp, occ_transform, ego_path, distance_between_points = 1):
@@ -136,6 +168,41 @@ def looking_path(world, grp, occ_transform, ego_path, distance_between_points = 
     draw_path(world, occ_path, carla.Color(r=255, g=255, b=0))
     return conflict_point, occ_path, min_point_end
 
+# 适用于人行道、非机动车道或任何不遵循车道拓扑的位置。
+def get_location_before_distance_geom(transform, distance=30):
+    """
+    通过几何向量计算，获取给定 Transform 后方（即“前一段距离”）的坐标点。
+    适用于人行道、非机动车道或任何不遵循车道拓扑的位置。
+    
+    参数:
+        world (carla.World): CARLA 世界对象
+        transform (carla.Transform): 当前的 Transform (包含位置和朝向)
+        distance (float): 查找的距离（单位: 米）
+
+    返回:
+        carla.Location: 后退 distance 米的坐标点
+    """
+    location = transform.location
+    # 获取偏航角（CARLA中的 yaw 是度数，需要转为弧度）
+    yaw_rad = math.radians(transform.rotation.yaw)
+
+    # 计算反向向量（因为是求前一段距离，所以是当前位置往后退）
+    dx = -math.cos(yaw_rad) * distance
+    dy = -math.sin(yaw_rad) * distance
+
+    # 计算新的位置
+    previous_location = carla.Location(
+        x=location.x + dx,
+        y=location.y + dy,
+        z=location.z  # 保持原有的高度
+    )
+
+    # 组合新的 Location 和 原有的 Rotation，生成全新的 Transform
+    previous_transform = carla.Transform(previous_location, transform.rotation)
+    
+    return previous_transform
+
+# 车道前方指定距离
 def get_waypoint_before_distance(waypoint, distance = 30):
     """
     获取给定 waypoint 前方指定距离的 waypoint
