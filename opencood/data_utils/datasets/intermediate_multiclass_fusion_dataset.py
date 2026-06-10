@@ -523,6 +523,8 @@ def getIntermediatemulticlassFusionDataset(cls):
                         np.vstack(
                             projected_lidar_stack)})
                     processed_data_dict['ego'].update({'lidar_len': [len(projected_lidar_stack[i]) for i in range(len(projected_lidar_stack))]})
+                    # 存储 projected_lidar_stack 用于后续 BEV 可视化
+                    processed_data_dict['ego'].update({'projected_lidar_stack': np.vstack(projected_lidar_stack)})
 
 
                 processed_data_dict['ego'].update({'sample_idx': idx,
@@ -596,6 +598,9 @@ def getIntermediatemulticlassFusionDataset(cls):
             BEV = []
 
             dict_list = []
+
+            # projected lidar stack for late fusion style BEV visualization
+            projected_lidar_stack_list = []
             
             # TODO: LSS debug
             det_data = []
@@ -635,6 +640,9 @@ def getIntermediatemulticlassFusionDataset(cls):
                 if self.visualize:
                     origin_lidar.append(ego_dict['origin_lidar'])
                     lidar_len.append(ego_dict['lidar_len'])
+                    # 收集 projected_lidar_stack 用于 BEV 可视化
+                    if 'projected_lidar_stack' in ego_dict:
+                        projected_lidar_stack_list.append(ego_dict['projected_lidar_stack'])
                     if len(ego_dict['img_front']) > 0 and len(ego_dict['img_right']) > 0 and len(ego_dict['img_left']) > 0 and len(ego_dict['BEV']) > 0:
                         img_front.append(ego_dict['img_front'][0])
                         img_left.append(ego_dict['img_left'][0])
@@ -660,12 +668,9 @@ def getIntermediatemulticlassFusionDataset(cls):
                     lidar_agent_list.append(ego_dict['lidar_agent'])
 
             # convert to numpy, (B, max_num, 7)
-            if not online_eval_only:
-                object_bbx_center = torch.from_numpy(np.array(object_bbx_center))
-                object_bbx_mask = torch.from_numpy(np.array(object_bbx_mask))
-            else:
-                object_bbx_center = None
-                object_bbx_mask = None
+            # 始终保留 GT 框数据，与后期融合一致
+            object_bbx_center = torch.from_numpy(np.array(object_bbx_center))
+            object_bbx_mask = torch.from_numpy(np.array(object_bbx_mask))
 
             if self.load_lidar_file:
                 merged_feature_dict = merge_features_to_dict(processed_lidar_list)
@@ -740,6 +745,9 @@ def getIntermediatemulticlassFusionDataset(cls):
                 output_dict['ego'].update({'img_right': img_right})
                 output_dict['ego'].update({'img_left': img_left})
                 output_dict['ego'].update({'BEV': BEV})
+                # 设置 projected_lidar_stack 用于 BEV 可视化
+                if projected_lidar_stack_list:
+                    output_dict['ego'].update({'projected_lidar_stack': projected_lidar_stack_list[0]})
 
             if self.kd_flag:
                 teacher_processed_lidar_torch_dict = \
@@ -884,6 +892,102 @@ def getIntermediatemulticlassFusionDataset(cls):
                 pred_box_tensor_list.append(pred_box_tensor)
                 pred_score_list.append(pred_score)
                 gt_box_tensor_list.append(gt_box_tensor)
+
+            return pred_box_tensor_list, pred_score_list, gt_box_tensor_list
+
+        def post_process_multiclass_single_no_gt(self, output_dict_ego, data_dict_ego=None):
+            """
+            Process single agent (ego-only) output without requiring GT data.
+            Uses cls_preds_single and reg_preds_single from model output.
+
+            Parameters
+            ----------
+            output_dict_ego : dict
+                The dictionary containing the output of the model for a single agent.
+                Expected keys: cls_preds_single, reg_preds_single (or cls_preds, reg_preds)
+            data_dict_ego : dict, optional
+                The original data_dict containing transformation_matrix and other metadata.
+                If None, will try to get from output_dict_ego.
+
+            Returns
+            -------
+            pred_box_tensor : torch.Tensor
+                The tensor of prediction bounding box after NMS.
+            pred_score : torch.Tensor
+                The tensor of prediction scores.
+            gt_box_tensor : None
+                Always None since GT is not available in online inference.
+            """
+            pred_box_tensor_list = []
+            pred_score_list = []
+            gt_box_tensor_list = []
+
+            num_class = 3  # multiclass: vehicle, pedestrian, bicycle
+
+            # 获取 transformation_matrix 的来源：优先从 data_dict_ego，其次从 output_dict_ego
+            if data_dict_ego is not None:
+                ego_data = data_dict_ego.get('ego', data_dict_ego)
+            else:
+                ego_data = output_dict_ego.get('ego', output_dict_ego)
+
+            transformation_matrix = ego_data.get('transformation_matrix')
+            transformation_matrix_clean = ego_data.get('transformation_matrix_clean')
+            record_len = ego_data.get('record_len')
+            pairwise_t_matrix = ego_data.get('pairwise_t_matrix')
+            anchor_box = ego_data.get('anchor_box')
+
+            # 检查是否有 _single 后缀的输出（单智能体输出）
+            has_single = 'cls_preds_single' in output_dict_ego['ego']
+
+            # DEBUG: 打印形状以便理解
+            if has_single:
+                cls_single = output_dict_ego['ego']['cls_preds_single']
+                reg_single = output_dict_ego['ego']['reg_preds_single']
+
+            for i in range(num_class):
+                output_dict_single = copy.deepcopy(output_dict_ego)
+
+                if has_single:
+                    # 使用单智能体输出（不需要 GT）
+                    cls_single = output_dict_ego['ego']['cls_preds_single']
+                    reg_single = output_dict_ego['ego']['reg_preds_single']
+
+                    # cls_preds_single: [batch, class, H, W] -> 取第 i 个类
+                    if cls_single.dim() == 4:
+                        output_dict_single['ego']['cls_preds'] = cls_single[:, i:i+1, :, :]
+                    elif cls_single.dim() == 3:
+                        output_dict_single['ego']['cls_preds'] = cls_single[i:i+1, :, :]
+
+                    # reg_preds_single: [batch, anchors, 7]
+                    # 当 record_len=1 (单智能体): 所有类共享同一个回归输出, shape [1, 18432, 7]
+                    # 当 record_len>1 (多智能体): 每个类共享同一个回归输出, shape [batch, 18432, 7]
+                    if record_len is not None and record_len == 1:
+                        # 单智能体: 第一维是 batch=1，所有类共享同一个回归输出
+                        output_dict_single['ego']['reg_preds'] = reg_single
+                    else:
+                        # 多智能体: 第一维是 batch (agent数量)，每个类的回归输出相同
+                        output_dict_single['ego']['reg_preds'] = reg_single
+                else:
+                    # 如果没有单智能体输出，使用融合输出（但需要 GT 数据，会失败）
+                    output_dict_single['ego']['cls_preds'] = output_dict_ego['ego']['cls_preds'][:, i:i+1, :, :]
+                    output_dict_single['ego']['reg_preds'] = output_dict_ego['ego']['reg_preds_multiclass'][:, i, :, :]
+
+                # 构造一个最小的 data_dict（只需要 post_processor 需要的一些字段）
+                data_dict_single_ego = OrderedDict()
+                data_dict_single_ego['ego'] = {
+                    'anchor_box': anchor_box,
+                    'transformation_matrix': transformation_matrix,
+                    'transformation_matrix_clean': transformation_matrix_clean,
+                    'record_len': record_len,
+                    'pairwise_t_matrix': pairwise_t_matrix,
+                }
+
+                pred_box_tensor, pred_score = \
+                    self.post_processor.post_process(data_dict_single_ego, output_dict_single)
+
+                pred_box_tensor_list.append(pred_box_tensor)
+                pred_score_list.append(pred_score)
+                gt_box_tensor_list.append(None)  # 没有 GT
 
             return pred_box_tensor_list, pred_score_list, gt_box_tensor_list
 

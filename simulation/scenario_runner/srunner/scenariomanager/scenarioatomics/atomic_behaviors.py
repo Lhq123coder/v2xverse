@@ -1641,14 +1641,15 @@ class WaypointFollower(AtomicBehavior):
                         location = self._actor_dict[actor][0]
                         direction = location - actor_location
                         direction_norm = math.sqrt(direction.x**2 + direction.y**2)
-                        control = actor.get_control()
-                        control.speed = self._target_speed
-                        control.direction = direction / direction_norm
-                        actor.apply_control(control)
                         if direction_norm < 1.0:
                             self._actor_dict[actor] = self._actor_dict[actor][1:]
                             if self._actor_dict[actor] is None:
                                 success = True
+                        else:
+                            control = actor.get_control()
+                            control.speed = self._target_speed
+                            control.direction = direction / direction_norm
+                            actor.apply_control(control)
                     else:
                         control = actor.get_control()
                         control.speed = self._target_speed

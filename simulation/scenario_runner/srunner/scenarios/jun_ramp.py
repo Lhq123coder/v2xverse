@@ -3,6 +3,7 @@
 import math
 import random
 import json
+import operator
 import carla
 import py_trees
 import numpy as np
@@ -95,7 +96,7 @@ class JunRamp(BasicScenario):
         """
             自定义场景
         """
-        print("====== 正在生成 JunLeftStraight 场景 ======")
+        print("====== 正在生成 JunRamp 场景 ======")
         self.npc_list = []
         self.npc_list_endPoint = []
         self.scenario_v2x_data['vehcile_id'] = {}
@@ -154,7 +155,15 @@ class JunRamp(BasicScenario):
         # self.occludee.set_transform(occludee_new_point.transform)
         # self.world.tick() # 应用所有生成指令
 
-        print("====== JunLeftStraight 场景生成完毕 ======")
+        # 在 _initialize_actors 中立即设置 ego 初速度，确保 ego 一开始就在移动
+        ego = self.ego_vehicles[0]
+        ego_transform = ego.get_transform()
+        ego_yaw = ego_transform.rotation.yaw * (math.pi / 180)
+        vx = math.cos(ego_yaw) * 5.0
+        vy = math.sin(ego_yaw) * 5.0
+        ego.set_target_velocity(carla.Vector3D(vx, vy, 0))
+
+        print("====== JunRamp 场景生成完毕 ======")
     
     def _create_behavior(self):
         """
@@ -180,10 +189,6 @@ class JunRamp(BasicScenario):
         set_init_speed_occluder = SetInitSpeed(
             self.occluder,
             self.occluder_speed)
-        # ego 定义立即设置初始速度的行为
-        set_init_speed_ego = SetInitSpeed(
-            self.ego_vehicles[0],
-            8)
 
         # 行为: 让被遮挡车辆沿着预定轨迹行驶
         move_occludee_actor = WaypointFollower(
@@ -219,7 +224,6 @@ class JunRamp(BasicScenario):
         
 
         # 将并行节点添加到主序列中
-        occluder_sequence.add_child(set_init_speed_ego)
         occluder_sequence.add_child(set_init_speed_occluder)
         occluder_sequence.add_child(move_occluder_actor)
 

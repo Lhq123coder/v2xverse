@@ -35,16 +35,27 @@ TPE = {
     carla.CityObjectLabel.Walls: "Wall"
 }
 
-def draw_location_debug(location, world=None, color=carla.Color(255, 0, 0), life_time=100):
+def draw_location_debug(location, world=None, color=carla.Color(255, 0, 0), life_time=100, label=None):
     if world is None:
         world = CarlaDataProvider.get_world()
-    
+
     world.debug.draw_point(
         location,
         size=0.2,  # 大小
         color=color, # 颜色
         life_time=life_time # 持续时间
     )
+
+    # 绘制文字标签
+    if label is not None:
+        world.debug.draw_string(
+            location + carla.Location(z=0.5),  # 文字位置在点上方的0.5米处
+            label,
+            draw_shadow=False,
+            color=carla.Color(255, 255, 255),
+            life_time=life_time,
+            persistent_lines=True
+        )
 
 def get_rsu_point(vehicle, height=7.5, lane_side='right', distance=12):
     """
@@ -1175,21 +1186,23 @@ class CAVUnit(SensorUnit):
         Sensor positions relative to the vehicle body frame,
         consistent with ego vehicle sensor setup.
         lidar_z: height of lidar sensor relative to vehicle center (default: 1.9m)
+        camera_z: cameras placed 0.5m above lidar for better visibility
         """
+        camera_z = lidar_z + 0.5
         self.lidar_pose = carla.Transform(
-            carla.Location(x=1.3, y=0.0, z=lidar_z),
+            carla.Location(x=0.0, y=0.0, z=lidar_z),
             carla.Rotation(roll=0.0, pitch=0.0, yaw=-90.0))
         self.camera_front_pose = carla.Transform(
-            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Location(x=0.0, y=0.0, z=camera_z),
             carla.Rotation(roll=0.0, pitch=0.0, yaw=0.0))
         self.camera_rear_pose = carla.Transform(
-            carla.Location(x=-1.3, y=0.0, z=2.3),
+            carla.Location(x=0.0, y=0.0, z=camera_z),
             carla.Rotation(roll=0.0, pitch=0.0, yaw=180.0))
         self.camera_left_pose = carla.Transform(
-            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Location(x=0.0, y=0.0, z=camera_z),
             carla.Rotation(roll=0.0, pitch=0.0, yaw=-60.0))
         self.camera_right_pose = carla.Transform(
-            carla.Location(x=1.3, y=0.0, z=2.3),
+            carla.Location(x=0.0, y=0.0, z=camera_z),
             carla.Rotation(roll=0.0, pitch=0.0, yaw=60.0))
         return
 
@@ -1452,7 +1465,7 @@ class CAVUnit(SensorUnit):
                 "camera_rear_extrinsics": self.lidar2rear,
             }
             results["measurements"] = data
-            draw_location_debug(cur_lidar_pose, life_time=0.2)
+            draw_location_debug(cur_lidar_pose, life_time=0.2, label=f'CAV_{self.id}')
             return results
         except:
             print('CAV process data error')

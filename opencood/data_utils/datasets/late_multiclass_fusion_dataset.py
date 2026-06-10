@@ -79,10 +79,8 @@ def getLatemulticlassFusionDataset(cls):
             for tpe in ['all', 0, 1, 3]:
                 output_single_class = self.__getitem_single_class__(idx, tpe, extra_source, data_dir)
                 output_dict[tpe] = output_single_class
-                if tpe == 'all' and extra_source is None:
+                if tpe == 'all':
                     continue
-                elif tpe == 'all' and extra_source is not None:
-                    break
                 object_bbx_center_list.append(output_single_class['ego']['object_bbx_center'])
                 object_bbx_mask_list.append(output_single_class['ego']['object_bbx_mask'])
                 object_id_dict[tpe] = output_single_class['ego']['object_ids']
@@ -91,7 +89,7 @@ def getLatemulticlassFusionDataset(cls):
                 gt_object_bbx_mask_list.append(output_single_class['ego']['gt_object_bbx_mask'])
                 gt_object_id_dict[tpe] = output_single_class['ego']['gt_object_ids']
 
-            if self.multiclass and extra_source is None:
+            if True: # self.multiclass and extra_source is None:
                 output_dict['all']['ego']['object_bbx_center'] = np.stack(object_bbx_center_list, axis=0)
                 output_dict['all']['ego']['object_bbx_mask'] = np.stack(object_bbx_mask_list, axis=0)
                 output_dict['all']['ego']['object_ids'] = object_id_dict
@@ -183,6 +181,7 @@ def getLatemulticlassFusionDataset(cls):
             lidar_poses = np.array(lidar_pose_list).reshape(-1, 6)  # [N_cav, 6]
             lidar_poses_clean = np.array(lidar_pose_clean_list).reshape(-1, 6)  # [N_cav, 6]
 
+            ego_projected_lidar = None  # 保存ego自身的投影点云
             for cav_id in cav_id_list:
                 selected_cav_base = base_data_dict[cav_id]
                 # find the transformation matrix from current cav to ego.
@@ -192,32 +191,35 @@ def getLatemulticlassFusionDataset(cls):
                 transformation_matrix_clean = x1_to_x2(cav_lidar_pose_clean, ego_lidar_pose_clean)
 
                 selected_cav_processed = \
-                    self.get_item_single_car(selected_cav_base, 
+                    self.get_item_single_car(selected_cav_base,
                                             ego_cav_base,
                                             tpe,
                                             extra_source!=None)
                 selected_cav_processed.update({'transformation_matrix': transformation_matrix,
                                             'transformation_matrix_clean': transformation_matrix_clean})
-                if extra_source is None:
+                if True: # extra_source is None:
                     object_stack.append(selected_cav_processed['object_bbx_center'])
                     object_id_stack += selected_cav_processed['object_ids']
-                
+
                     gt_object_stack.append(selected_cav_processed['gt_object_bbx_center'])
                     gt_object_id_stack += selected_cav_processed['gt_object_ids']
 
                 if tpe == 'all':
-                        
+
                     if self.load_lidar_file:
                         processed_features.append(
                             selected_cav_processed['processed_lidar'])
-                       
+
                     if self.load_camera_file:
                         agents_image_inputs.append(
                             selected_cav_processed['image_inputs'])
-                    
+
                     if self.visualize:
                         projected_lidar_stack.append(
                             selected_cav_processed['projected_lidar'])
+                        # 保存ego自身的投影点云
+                        if cav_id == ego_id:
+                            ego_projected_lidar = selected_cav_processed['projected_lidar']
                     
 
                 if self.supervise_single  and extra_source is None :
@@ -248,7 +250,7 @@ def getLatemulticlassFusionDataset(cls):
                 processed_data_dict['ego']['idx'] = idx
                 processed_data_dict['ego']['cav_list'] = cav_id_list_newname
             
-            if extra_source is None:
+            if True:  # 与中期融合一致，始终设置 object_bbx_center
                 unique_indices = \
                     [object_id_stack.index(x) for x in set(object_id_stack)]
                 object_stack = np.vstack(object_stack)
@@ -276,15 +278,15 @@ def getLatemulticlassFusionDataset(cls):
                 processed_data_dict['ego'].update(
                     {'object_bbx_center': object_bbx_center,  # (100,7)
                     'object_bbx_mask': mask, # (100,)
-                    'object_ids': [object_id_stack[i] for i in unique_indices],     
-                    }   
+                    'object_ids': [object_id_stack[i] for i in unique_indices],
+                    }
                 )
 
             # generate targets label
             label_dict = {}
             # if tpe == 'all':
             # unused label
-            if extra_source is None:
+            if True:  # 与中期融合一致，始终生成 label
                 label_dict = \
                     self.post_processor.generate_label(
                         gt_box_center=object_bbx_center,
@@ -322,10 +324,9 @@ def getLatemulticlassFusionDataset(cls):
                     processed_data_dict['ego'].update({'image_inputs': merged_image_inputs_dict})
                 
                 if self.visualize:
-                    processed_data_dict['ego'].update({'origin_lidar':
-                                                    #    projected_lidar_stack})
-                        np.vstack(
-                            projected_lidar_stack)})
+                    # origin_lidar只保存ego自身的投影点云，projected_lidar_stack保存融合点云
+                    processed_data_dict['ego'].update({'origin_lidar': ego_projected_lidar})
+                    processed_data_dict['ego'].update({'projected_lidar_stack': np.vstack(projected_lidar_stack)})
                     processed_data_dict['ego'].update({'lidar_len': [len(projected_lidar_stack[i]) for i in range(len(projected_lidar_stack))]})
                 
 
@@ -374,7 +375,7 @@ def getLatemulticlassFusionDataset(cls):
             """
             selected_cav_processed = {}
 
-            if not online_eval:
+            if True: # not online_eval:
                 # label
                 object_bbx_center, object_bbx_mask, object_ids = self.generate_object_center_single(
                     [selected_cav_base], selected_cav_base["params"]["lidar_pose_clean"]
@@ -400,7 +401,7 @@ def getLatemulticlassFusionDataset(cls):
                                                 self.params['preprocess'][
                                                     'cav_lidar_range'])
                     # remove points that hit ego vehicle
-                    lidar_np = mask_ego_points_v2(lidar_np)
+                    # lidar_np = mask_ego_points_v2(lidar_np)
 
                     # data augmentation, seems very important for single agent training, because lack of data diversity.
                     # only work for lidar modality in training.
@@ -410,13 +411,14 @@ def getLatemulticlassFusionDataset(cls):
                     
                     projected_lidar = \
                         box_utils.project_points_by_matrix_torch(lidar_np[:, :3], transformation_matrix)
-                      
+
                     if self.proj_first:
                         lidar_np[:, :3] = projected_lidar
-                    
+
                     if self.visualize:
-                        # filter lidar
-                        selected_cav_processed.update({'projected_lidar': projected_lidar})
+                        projected_lidar_clean = \
+                            box_utils.project_points_by_matrix_torch(lidar_np[:, :3], transformation_matrix_clean)
+                        selected_cav_processed.update({'projected_lidar': projected_lidar_clean})
                     
                     lidar_dict = self.pre_processor.preprocess(lidar_np)
                     selected_cav_processed.update({'processed_lidar': lidar_dict})
@@ -424,13 +426,13 @@ def getLatemulticlassFusionDataset(cls):
                 if self.visualize:
                     selected_cav_processed.update({'origin_lidar': lidar_np})
             
-            if not online_eval:
+            if True: # not online_eval:
                 object_bbx_center, object_bbx_mask, object_ids = self.generate_object_center(
                     [selected_cav_base], selected_cav_base['params']['lidar_pose']
                 )
 
                 gt_object_bbx_center, gt_object_bbx_mask, gt_object_ids = self.generate_object_center(
-                    [selected_cav_base], selected_cav_base['params']['lidar_pose']
+                    [selected_cav_base], ego_pose_clean
                 )
                 
                 label_dict = self.post_processor.generate_label(
@@ -531,17 +533,24 @@ def getLatemulticlassFusionDataset(cls):
             
                 selected_cav_processed.update({"anchor_box": self.anchor_box})
 
-            if not online_eval:
+            if True: # not online_eval:
                 object_bbx_center, object_bbx_mask, object_ids = self.generate_object_center([selected_cav_base],
                                                             ego_pose_clean)
+                object_bbx_center_local, object_bbx_mask_local, object_ids_local = self.generate_object_center(
+                    [selected_cav_base], selected_cav_base['params']['lidar_pose_clean'])
 
                 gt_object_bbx_center, gt_object_bbx_mask, gt_object_ids = self.generate_object_center([selected_cav_base],
                                                             ego_pose_clean)
+                gt_object_bbx_center_local, gt_object_bbx_mask_local, gt_object_ids_local = self.generate_object_center(
+                    [selected_cav_base], selected_cav_base['params']['lidar_pose_clean'])
                 selected_cav_processed.update(
                     {
                         "object_bbx_center": object_bbx_center,
                         "object_bbx_mask": object_bbx_mask,
                         "object_ids": object_ids,
+                        "object_bbx_center_local": object_bbx_center_local,
+                        "object_bbx_mask_local": object_bbx_mask_local,
+                        "object_ids_local": object_ids_local,
                     }
                 )
 
@@ -549,7 +558,10 @@ def getLatemulticlassFusionDataset(cls):
                     {
                         "gt_object_bbx_center": gt_object_bbx_center[gt_object_bbx_mask == 1],
                         "gt_object_bbx_mask": gt_object_bbx_mask,
-                        "gt_object_ids": gt_object_ids
+                        "gt_object_ids": gt_object_ids,
+                        "gt_object_bbx_center_local": gt_object_bbx_center_local,
+                        "gt_object_bbx_mask_local": gt_object_bbx_mask_local,
+                        "gt_object_ids_local": gt_object_ids_local
                     }
                 )
 
@@ -591,6 +603,7 @@ def getLatemulticlassFusionDataset(cls):
             processed_lidar_list = []
             label_dict_list = []
             origin_lidar = []
+            projected_lidar_stack_list = []  # 用于保存融合点云
 
             gt_object_bbx_center = []
             gt_object_bbx_mask = []
@@ -634,24 +647,30 @@ def getLatemulticlassFusionDataset(cls):
 
             for i in range(len(batch)):
                 ego_dict = batch[i]['ego']
-                
-                if not online_eval_only:
+
+                # 始终保留 GT 框数据，与中期融合一致
+                if 'object_bbx_center' in ego_dict:
                     object_bbx_center.append(ego_dict['object_bbx_center'])
                     object_bbx_mask.append(ego_dict['object_bbx_mask'])
                     object_ids.append(ego_dict['object_ids'])
-                    
+
                     gt_object_bbx_center.append(ego_dict['gt_object_bbx_center'])
                     gt_object_bbx_mask.append(ego_dict['gt_object_bbx_mask'])
-                
+
                     gt_object_ids.append(ego_dict['gt_object_ids'])
 
                     label_dict_list.append(ego_dict['label_dict'])
 
                     gt_label_dict_list.append(ego_dict['gt_label_dict'])
-
                 else:
-                    object_ids.append(None)    
+                    object_bbx_center.append(None)
+                    object_bbx_mask.append(None)
+                    object_ids.append(None)
+                    gt_object_bbx_center.append(None)
+                    gt_object_bbx_mask.append(None)
                     gt_object_ids.append(None)
+                    label_dict_list.append(None)
+                    gt_label_dict_list.append(None)
 
                 lidar_pose_list.append(ego_dict['lidar_poses']) # ego_dict['lidar_pose'] is np.ndarray [N,6]
                 lidar_pose_clean_list.append(ego_dict['lidar_poses_clean'])
@@ -668,6 +687,9 @@ def getLatemulticlassFusionDataset(cls):
 
                 if self.visualize:
                     origin_lidar.append(ego_dict['origin_lidar'])
+                    # 保留融合点云用于后续处理
+                    if 'projected_lidar_stack' in ego_dict:
+                        projected_lidar_stack_list.append(ego_dict['projected_lidar_stack'])
                     # lidar_len.append(ego_dict['lidar_len'])
                     if len(ego_dict['img_front']) > 0 and len(ego_dict['img_right']) > 0 and len(ego_dict['img_left']) > 0 and len(ego_dict['BEV']) > 0:
                         img_front.append(ego_dict['img_front'][0])
@@ -689,7 +711,8 @@ def getLatemulticlassFusionDataset(cls):
                     lidar_agent_list.append(ego_dict['lidar_agent'])
 
             # convert to numpy, (B, max_num, 7)
-            if not online_eval_only:
+            # 始终保留 GT 框数据，与中期融合一致
+            if object_bbx_center and object_bbx_center[0] is not None:
                 object_bbx_center = torch.from_numpy(np.array(object_bbx_center))
                 object_bbx_mask = torch.from_numpy(np.array(object_bbx_mask))
                 gt_object_bbx_center = torch.from_numpy(np.array(gt_object_bbx_center))
@@ -713,11 +736,11 @@ def getLatemulticlassFusionDataset(cls):
             label_torch_dict['record_len'] = record_len
             label_torch_dict['pairwise_t_matrix'] = pairwise_t_matrix
             # for centerpoint
-            if not online_eval_only:
-                label_torch_dict.update({'object_bbx_center': object_bbx_center,
-                                        'object_bbx_mask': object_bbx_mask})
-                output_dict['ego'].update({'object_bbx_center': object_bbx_center,
-                                        'object_bbx_mask': object_bbx_mask,})
+            # 始终保留 GT 框数据，与中期融合一致
+            label_torch_dict.update({'object_bbx_center': object_bbx_center,
+                                    'object_bbx_mask': object_bbx_mask})
+            output_dict['ego'].update({'object_bbx_center': object_bbx_center,
+                                    'object_bbx_mask': object_bbx_mask,})
             output_dict['ego'].update({
                                     'anchor_box': torch.from_numpy(self.anchor_box),
                                     'label_dict': label_torch_dict,
@@ -794,19 +817,24 @@ def getLatemulticlassFusionDataset(cls):
             lidar_pose = torch.from_numpy(np.concatenate(lidar_pose_list, axis=0))
             lidar_pose_clean = torch.from_numpy(np.concatenate(lidar_pose_clean_list, axis=0))
 
-            if not online_eval_only:
-                label_torch_dict = \
-                    self.post_processor.collate_batch(label_dict_list)
+            if True: # not online_eval_only:
+                # 检查是否有有效数据（列表中不包含None）
+                if label_dict_list and label_dict_list[0] is not None:
+                    label_torch_dict = \
+                        self.post_processor.collate_batch(label_dict_list)
 
-                gt_label_torch_dict = \
-                    self.post_processor.collate_batch(gt_label_dict_list)
+                    gt_label_torch_dict = \
+                        self.post_processor.collate_batch(gt_label_dict_list)
 
-                # for centerpoint
-                label_torch_dict.update({'object_bbx_center': object_bbx_center,
-                                        'object_bbx_mask': object_bbx_mask})          
+                    # for centerpoint
+                    label_torch_dict.update({'object_bbx_center': object_bbx_center,
+                                            'object_bbx_mask': object_bbx_mask})
 
-                gt_label_torch_dict.update({'gt_object_bbx_center': gt_object_bbx_center,
-                                        'gt_object_bbx_mask': gt_object_bbx_mask})
+                    gt_label_torch_dict.update({'gt_object_bbx_center': gt_object_bbx_center,
+                                            'gt_object_bbx_mask': gt_object_bbx_mask})
+                else:
+                    label_torch_dict = {}
+                    gt_label_torch_dict = {}
             else:
                 gt_label_torch_dict = {}
 
@@ -837,7 +865,12 @@ def getLatemulticlassFusionDataset(cls):
 
             if self.visualize:
                 origin_lidar = torch.from_numpy(np.array(origin_lidar))
-                output_dict['ego'].update({'origin_lidar': origin_lidar})
+                # 保存融合点云到单独的key，不要覆盖ego的origin_lidar
+                # 使用 projected_lidar_stack_list 而非 origin_lidar
+                if projected_lidar_stack_list:
+                    output_dict['ego'].update({'projected_lidar_stack': projected_lidar_stack_list[0]})
+                else:
+                    output_dict['ego'].update({'projected_lidar_stack': origin_lidar})
                 output_dict['ego'].update({'img_front': img_front})
                 output_dict['ego'].update({'img_right': img_right})
                 output_dict['ego'].update({'img_left': img_left})
@@ -921,14 +954,165 @@ def getLatemulticlassFusionDataset(cls):
             for cav_id, cav_content in batch.items():
                 if cav_id != 'ego':
                     output_dict.update({cav_id: {}})
-                # output_dict.update({cav_id: {}})
 
-                if not online_eval_only:
-                    object_bbx_center = \
-                        torch.from_numpy(np.array([cav_content['object_bbx_center']]))
-                    object_bbx_mask = \
-                        torch.from_numpy(np.array([cav_content['object_bbx_mask']]))
-                    object_ids = cav_content['object_ids']
+                # ====== CAV 字段：转换成与 ego 一致的多类 4D 格式 ======
+                # post_process_multiclass_no_fusion 要求:
+                #   object_bbx_center:  (1, num_class, max_num, 7)
+                #   object_bbx_mask:    (1, num_class, max_num)
+                #   object_ids:         {0: [...], 1: [...], 3: [...]}
+                #   gt_object_bbx_center: 同 object_bbx_center
+                #   gt_object_bbx_mask:   同 object_bbx_mask
+                #   gt_object_ids:        同 object_ids
+                # ego 在 __getitem__ 中已经通过 np.stack 做了多类堆叠，
+                # 但 CAV 数据直接来自 get_item_single_car，是 (max_num, 7) 单类格式。
+
+                _max_num = self.params['postprocess']['max_num']
+                _num_class = 3
+                if output_dict['ego'].get('object_bbx_center') is not None:
+                    _ego_shape = output_dict['ego']['object_bbx_center'].shape
+                    if len(_ego_shape) >= 2:
+                        _num_class = _ego_shape[1]
+
+                # --- object_bbx_center & mask ---
+                _use_local_gt_for_agent = cav_id != 'ego'
+                if _use_local_gt_for_agent:
+                    _obj_raw = cav_content.get('object_bbx_center_local', cav_content['object_bbx_center'])
+                    _omask_raw = cav_content.get('object_bbx_mask_local', cav_content['object_bbx_mask'])
+                else:
+                    _obj_raw = cav_content['object_bbx_center']
+                    _omask_raw = cav_content['object_bbx_mask']
+                if isinstance(_obj_raw, np.ndarray):
+                    _obj_ndim = len(_obj_raw.shape)
+                elif isinstance(_obj_raw, torch.Tensor):
+                    _obj_ndim = len(_obj_raw.shape)
+                else:
+                    _obj_ndim = 0
+
+                if _obj_ndim == 3:
+                    # 已经是 (num_class, max_num, 7)，直接加 batch dim
+                    object_bbx_center = torch.from_numpy(np.array([_obj_raw])) if isinstance(_obj_raw, np.ndarray) else _obj_raw.unsqueeze(0)
+                    if isinstance(_omask_raw, np.ndarray) and len(_omask_raw.shape) >= 2:
+                        object_bbx_mask = torch.from_numpy(np.array([_omask_raw]))
+                    elif isinstance(_omask_raw, torch.Tensor) and len(_omask_raw.shape) >= 2:
+                        object_bbx_mask = _omask_raw.unsqueeze(0)
+                    else:
+                        object_bbx_mask = torch.from_numpy(np.array([np.zeros((_num_class, _max_num))]))
+                else:
+                    # (max_num, 7) 单类格式，复制 num_class 份
+                    if isinstance(_obj_raw, torch.Tensor):
+                        _obj_raw = _obj_raw.cpu().numpy()
+                    if isinstance(_omask_raw, torch.Tensor):
+                        _omask_raw = _omask_raw.cpu().numpy()
+                    _obj_multi = np.stack([_obj_raw] * _num_class, axis=0)     # (3, max_num, 7)
+                    _omask_multi = np.stack([_omask_raw] * _num_class, axis=0) # (3, max_num)
+                    object_bbx_center = torch.from_numpy(np.array([_obj_multi]))   # (1, 3, max_num, 7)
+                    object_bbx_mask = torch.from_numpy(np.array([_omask_multi]))    # (1, 3, max_num)
+
+                # --- object_ids: 需要 dict 格式 {0: [...], 1: [...], 3: [...]} ---
+                if _use_local_gt_for_agent:
+                    _ids_raw = cav_content.get('object_ids_local', cav_content['object_ids'])
+                else:
+                    _ids_raw = cav_content['object_ids']
+                if isinstance(_ids_raw, dict):
+                    object_ids = _ids_raw
+                else:
+                    object_ids = {0: _ids_raw, 1: _ids_raw, 3: _ids_raw}
+
+                # --- gt_object_bbx_center & mask ---
+                # 在线时延场景下，CAV/RSU 的输入点云和位姿可能来自延迟帧，
+                # 但 GT 应该来自当前 actors_data，再表达在该 agent 的 local 坐标系。
+                _local_gt_raw = cav_content.get('gt_object_bbx_center_local', None) if _use_local_gt_for_agent else None
+                _local_gt_mask_raw = cav_content.get('gt_object_bbx_mask_local', None) if _use_local_gt_for_agent else None
+                if _local_gt_raw is not None and _local_gt_mask_raw is not None:
+                    if isinstance(_local_gt_raw, torch.Tensor):
+                        _local_gt_raw = _local_gt_raw.cpu().numpy()
+                    if isinstance(_local_gt_mask_raw, torch.Tensor):
+                        _local_gt_mask_raw = _local_gt_mask_raw.cpu().numpy()
+
+                    if len(_local_gt_raw.shape) == 3:
+                        gt_object_bbx_center = torch.from_numpy(np.array([_local_gt_raw]).astype(np.float32))
+                        if len(_local_gt_mask_raw.shape) >= 2:
+                            gt_object_bbx_mask = torch.from_numpy(np.array([_local_gt_mask_raw]))
+                        else:
+                            gt_object_bbx_mask = torch.from_numpy(
+                                np.array([np.stack([_local_gt_mask_raw] * _num_class, axis=0)])
+                            )
+                    else:
+                        _gt_multi = np.stack([_local_gt_raw] * _num_class, axis=0)
+                        _mask_multi = np.stack([_local_gt_mask_raw] * _num_class, axis=0)
+                        gt_object_bbx_center = torch.from_numpy(np.array([_gt_multi]).astype(np.float32))
+                        gt_object_bbx_mask = torch.from_numpy(np.array([_mask_multi]))
+
+                    _local_gt_ids_raw = cav_content.get('gt_object_ids_local', cav_content.get('gt_object_ids', []))
+                    if isinstance(_local_gt_ids_raw, dict):
+                        gt_object_ids = _local_gt_ids_raw
+                    else:
+                        gt_object_ids = {0: _local_gt_ids_raw, 1: _local_gt_ids_raw, 3: _local_gt_ids_raw}
+                elif output_dict['ego'].get('gt_object_bbx_center') is not None:
+                    _ego_gt = output_dict['ego']['gt_object_bbx_center'].clone()  # (1, num_class, max_num, 7)
+                    _ego_gt_mask = output_dict['ego']['gt_object_bbx_mask'].clone()  # (1, num_class, max_num)
+
+                    # 获取变换矩阵 T_ego←cav，计算逆变换 T_cav←ego
+                    _tm_clean = cav_content['transformation_matrix_clean']
+                    if isinstance(_tm_clean, torch.Tensor):
+                        _tm_clean = _tm_clean.cpu().numpy()
+                    _tm_clean = np.array(_tm_clean, dtype=np.float64)
+                    _tm_inv = np.linalg.inv(_tm_clean)  # T_cav←ego
+
+                    # 原始变换的 yaw 角（用于调整 heading）
+                    _orig_yaw = math.atan2(float(_tm_clean[1, 0]), float(_tm_clean[0, 0]))
+
+                    # 批量转换所有 GT 框的 (x, y) 坐标
+                    _gt_np = _ego_gt.cpu().numpy().astype(np.float64)  # (1, num_class, max_num, 7)
+                    _x = _gt_np[..., 0]
+                    _y = _gt_np[..., 1]
+                    _heading = _gt_np[..., 6]
+                    # 齐次坐标变换: [x, y, 0, 1] @ T_inv (4x4)
+                    _zeros = np.zeros_like(_x)
+                    _ones = np.ones_like(_x)
+                    _pts = np.stack([_x, _y, _zeros, _ones], axis=-1)  # (..., 4)
+                    _pts_t = np.einsum('...i,ji->...j', _pts, _tm_inv)  # (..., 4)
+                    _gt_np[..., 0] = _pts_t[..., 0]
+                    _gt_np[..., 1] = _pts_t[..., 1]
+                    _gt_np[..., 6] = _heading - _orig_yaw
+
+                    gt_object_bbx_center = torch.from_numpy(_gt_np.astype(np.float32))
+                    gt_object_bbx_mask = _ego_gt_mask
+                    # GT ids 直接复用 ego 的
+                    gt_object_ids = output_dict['ego']['gt_object_ids']
+                else:
+                    # fallback: 使用 CAV 自身的 GT
+                    _cav_gt_raw = cav_content['gt_object_bbx_center']
+                    _cav_gt_mask_raw = cav_content['gt_object_bbx_mask']
+                    if isinstance(_cav_gt_raw, np.ndarray):
+                        _raw_ndim = len(_cav_gt_raw.shape)
+                    elif isinstance(_cav_gt_raw, torch.Tensor):
+                        _raw_ndim = len(_cav_gt_raw.shape)
+                    else:
+                        _raw_ndim = 0
+                    if _raw_ndim == 3:
+                        gt_object_bbx_center = torch.from_numpy(np.array([_cav_gt_raw])) if isinstance(_cav_gt_raw, np.ndarray) else _cav_gt_raw.unsqueeze(0)
+                        if isinstance(_cav_gt_mask_raw, np.ndarray) and len(_cav_gt_mask_raw.shape) >= 2:
+                            gt_object_bbx_mask = torch.from_numpy(np.array([_cav_gt_mask_raw]))
+                        else:
+                            gt_object_bbx_mask = torch.from_numpy(np.array([np.zeros((_num_class, _max_num))]))
+                    else:
+                        if isinstance(_cav_gt_raw, torch.Tensor):
+                            _cav_gt_raw = _cav_gt_raw.cpu().numpy()
+                        _gt_padded = np.zeros((_max_num, 7))
+                        _n_valid = min(_cav_gt_raw.shape[0], _max_num)
+                        _gt_padded[:_n_valid] = _cav_gt_raw[:_n_valid]
+                        _mask_padded = np.zeros(_max_num)
+                        _mask_padded[:_n_valid] = 1
+                        _gt_multi = np.stack([_gt_padded] * _num_class, axis=0)
+                        _mask_multi = np.stack([_mask_padded] * _num_class, axis=0)
+                        gt_object_bbx_center = torch.from_numpy(np.array([_gt_multi]))
+                        gt_object_bbx_mask = torch.from_numpy(np.array([_mask_multi]))
+                    _gt_ids_raw = cav_content['gt_object_ids']
+                    if isinstance(_gt_ids_raw, dict):
+                        gt_object_ids = _gt_ids_raw
+                    else:
+                        gt_object_ids = {0: _gt_ids_raw, 1: _gt_ids_raw, 3: _gt_ids_raw}
 
                 # the anchor box is the same for all bounding boxes usually, thus
                 # we don't need the batch dimension.
@@ -988,31 +1172,31 @@ def getLatemulticlassFusionDataset(cls):
                     else:
                         output_dict[cav_id].pop('processed_lidar')
 
-                if not online_eval_only:
-                    # label dictionary
-                    label_torch_dict = \
-                        self.post_processor.collate_batch([cav_content['label_dict']])
-                        
-                    # for centerpoint
-                    label_torch_dict.update({'object_bbx_center': object_bbx_center,
-                                            'object_bbx_mask': object_bbx_mask})
+                # label dictionary
+                label_torch_dict = \
+                    self.post_processor.collate_batch([cav_content['label_dict']])
+
+                # for centerpoint
+                label_torch_dict.update({'object_bbx_center': object_bbx_center,
+                                        'object_bbx_mask': object_bbx_mask})
 
                 # save the transformation matrix (4, 4) to ego vehicle
                 transformation_matrix_torch = \
                     torch.from_numpy(
                         np.array(cav_content['transformation_matrix'])).float()
-                
+
                 # late fusion training, no noise
                 transformation_matrix_clean_torch = \
                     torch.from_numpy(
                         np.array(cav_content['transformation_matrix_clean'])).float()
 
-                if not online_eval_only:
-                    output_dict[cav_id].update({'object_bbx_center': object_bbx_center,
-                                                'object_bbx_mask': object_bbx_mask,
-                                                'label_dict': label_torch_dict,
-                                                # 'record_len': record_len,
-                                                'object_ids': object_ids,})                    
+                output_dict[cav_id].update({'object_bbx_center': object_bbx_center,
+                                            'object_bbx_mask': object_bbx_mask,
+                                            'label_dict': label_torch_dict,
+                                            'object_ids': object_ids,
+                                            'gt_object_bbx_center': gt_object_bbx_center,
+                                            'gt_object_bbx_mask': gt_object_bbx_mask,
+                                            'gt_object_ids': gt_object_ids,})
                 output_dict[cav_id].update({
                                             'transformation_matrix': transformation_matrix_torch,
                                             'transformation_matrix_clean': transformation_matrix_clean_torch})
@@ -1034,11 +1218,9 @@ def getLatemulticlassFusionDataset(cls):
                             downsample_lidar_minimum(pcd_np_list=origin_lidar))
                     origin_lidar = torch.from_numpy(origin_lidar)
                     output_dict[cav_id].update({'origin_lidar': origin_lidar})
-                
-            if self.visualize:
-                projected_lidar_stack = [torch.from_numpy(
-                    np.vstack(projected_lidar_list))]
-                output_dict['ego'].update({'origin_lidar': projected_lidar_stack})
+
+            # 注意：projected_lidar_stack 已经在 collate_batch_train 中正确设置
+            # 不要在这里重新计算，否则会覆盖正确的融合点云
 
             output_dict['ego'].update({
                 "sample_idx": batch['ego']['sample_idx'],
@@ -1111,8 +1293,7 @@ def getLatemulticlassFusionDataset(cls):
                 The tensor of gt bounding box.
             """
 
-            if online_eval_only == False:
-                online_eval_only = self.online_eval_only
+            # 不再回退到 self.online_eval_only，始终使用传入参数，与中期融合一致
 
             num_class = output_dict['ego']['cls_preds'].shape[1]
             pred_box_tensor_list = []
@@ -1173,7 +1354,7 @@ def getLatemulticlassFusionDataset(cls):
                 The tensor of gt bounding box.
             """
 
-            online_eval_only = self.online_eval_only
+            # 不再回退到 self.online_eval_only，始终使用传入参数，与中期融合一致
 
             num_class = data_dict['ego']['object_bbx_center'].shape[1]
 
@@ -1218,5 +1399,101 @@ def getLatemulticlassFusionDataset(cls):
             pred_box_tensor, pred_score, uncertainty = \
                 self.post_processor.post_process(data_dict_ego, output_dict_ego, return_uncertainty=True)
             return pred_box_tensor, pred_score, gt_box_tensor, uncertainty
+
+        def post_process_multiclass_single_no_gt(self, output_dict_ego, data_dict_ego=None):
+            """
+            Process single agent (ego-only) output without requiring GT data.
+            Uses cls_preds_single and reg_preds_single from model output.
+
+            Parameters
+            ----------
+            output_dict_ego : dict
+                The dictionary containing the output of the model for a single agent.
+                Expected keys: cls_preds_single, reg_preds_single (or cls_preds, reg_preds)
+            data_dict_ego : dict, optional
+                The original data_dict containing transformation_matrix and other metadata.
+                If None, will try to get from output_dict_ego.
+
+            Returns
+            -------
+            pred_box_tensor : torch.Tensor
+                The tensor of prediction bounding box after NMS.
+            pred_score : torch.Tensor
+                The tensor of prediction scores.
+            gt_box_tensor : None
+                Always None since GT is not available in online inference.
+            """
+            pred_box_tensor_list = []
+            pred_score_list = []
+            gt_box_tensor_list = []
+
+            num_class = 3  # multiclass: vehicle, pedestrian, bicycle
+
+            # 获取 transformation_matrix 的来源：优先从 data_dict_ego，其次从 output_dict_ego
+            if data_dict_ego is not None:
+                ego_data = data_dict_ego.get('ego', data_dict_ego)
+            else:
+                ego_data = output_dict_ego.get('ego', output_dict_ego)
+
+            transformation_matrix = ego_data.get('transformation_matrix')
+            transformation_matrix_clean = ego_data.get('transformation_matrix_clean')
+            record_len = ego_data.get('record_len')
+            pairwise_t_matrix = ego_data.get('pairwise_t_matrix')
+            anchor_box = ego_data.get('anchor_box')
+
+            # 检查是否有 _single 后缀的输出（单智能体输出）
+            has_single = 'cls_preds_single' in output_dict_ego['ego']
+
+            # DEBUG: 打印形状以便理解
+            if has_single:
+                cls_single = output_dict_ego['ego']['cls_preds_single']
+                reg_single = output_dict_ego['ego']['reg_preds_single']
+
+            for i in range(num_class):
+                output_dict_single = copy.deepcopy(output_dict_ego)
+
+                if has_single:
+                    # 使用单智能体输出（不需要 GT）
+                    cls_single = output_dict_ego['ego']['cls_preds_single']
+                    reg_single = output_dict_ego['ego']['reg_preds_single']
+
+                    # cls_preds_single: [batch, class, H, W] -> 取第 i 个类
+                    if cls_single.dim() == 4:
+                        output_dict_single['ego']['cls_preds'] = cls_single[:, i:i+1, :, :]
+                    elif cls_single.dim() == 3:
+                        output_dict_single['ego']['cls_preds'] = cls_single[i:i+1, :, :]
+
+                    # reg_preds_single: [batch, anchors, 7]
+                    # 当 record_len=1 (单智能体): 所有类共享同一个回归输出, shape [1, 18432, 7]
+                    # 当 record_len>1 (多智能体): 每个类共享同一个回归输出, shape [batch, 18432, 7]
+                    if record_len is not None and record_len == 1:
+                        # 单智能体: 第一维是 batch=1，所有类共享同一个回归输出
+                        output_dict_single['ego']['reg_preds'] = reg_single
+                    else:
+                        # 多智能体: 第一维是 batch (agent数量)，每个类的回归输出相同
+                        output_dict_single['ego']['reg_preds'] = reg_single
+                else:
+                    # 如果没有单智能体输出，使用融合输出（但需要 GT 数据，会失败）
+                    output_dict_single['ego']['cls_preds'] = output_dict_ego['ego']['cls_preds'][:, i:i+1, :, :]
+                    output_dict_single['ego']['reg_preds'] = output_dict_ego['ego']['reg_preds_multiclass'][:, i, :, :]
+
+                # 构造一个最小的 data_dict（只需要 post_processor 需要的一些字段）
+                data_dict_single_ego = OrderedDict()
+                data_dict_single_ego['ego'] = {
+                    'anchor_box': anchor_box,
+                    'transformation_matrix': transformation_matrix,
+                    'transformation_matrix_clean': transformation_matrix_clean,
+                    'record_len': record_len,
+                    'pairwise_t_matrix': pairwise_t_matrix,
+                }
+
+                pred_box_tensor, pred_score = \
+                    self.post_processor.post_process(data_dict_single_ego, output_dict_single)
+
+                pred_box_tensor_list.append(pred_box_tensor)
+                pred_score_list.append(pred_score)
+                gt_box_tensor_list.append(None)  # 没有 GT
+
+            return pred_box_tensor_list, pred_score_list, gt_box_tensor_list
 
     return LatemulticlassFusionDataset

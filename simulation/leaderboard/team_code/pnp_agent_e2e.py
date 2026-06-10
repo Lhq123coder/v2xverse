@@ -28,7 +28,7 @@ from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
 from leaderboard.sensors.fixed_sensors import RoadSideUnit, CAVUnit, get_rsu_point
 # from leaderboard.utils.intersect_trace import get_transform
 
-from leaderboard.sensors.fixed_sensors_lhq import draw_location_debug
+from leaderboard.sensors.fixed_sensors import draw_location_debug
 
 from leaderboard.autoagents import autonomous_agent
 
@@ -171,6 +171,23 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
                                 planning_model=planning_model,
                                 perception_dataloader=perception_dataloader,
                                 device=device)
+        
+        # 激活LiDAR噪声
+        # print("初始化LiDAR噪声模块...")
+        # try:
+        #     # 设置噪声严重程度 (1-5, 1最轻微, 5最严重)
+        #     self.set_corruption_severity(3)
+            
+        #     # 激活LiDAR噪声类型
+        #     # 可用的噪声类型: 'crosstalk', 'density_decay', 'cutout', 'gaussian', 'uniform', 'impulse', 'fov_filter'
+        #     active_corruptions = ['gaussian', 'uniform']  # 激活高斯噪声和均匀噪声
+        #     self.set_active_lidar_corruptions(active_corruptions)
+            
+        #     print(f"✓ LiDAR噪声已激活: {active_corruptions}")
+        #     print(f"✓ 噪声严重程度: 3")
+        # except Exception as e:
+        #     print(f"✗ 激活LiDAR噪声失败: {e}")
+        #     print("  将继续运行，但不添加噪声")
 
 
     def _init(self):
@@ -183,6 +200,8 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         self.initialized = True
         self.first_generate_rsu = True
         self.first_generate_cav=True
+        self.first_generate_cav_near=True
+        self.cav = []
         self.vehicle_num = 0
         self.step = -1
 
@@ -207,15 +226,15 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         """
         location of sensor related to vehicle
         """
-        self.lidar_pose = carla.Transform(carla.Location(x=1.3,y=0.0,z=1.85),
+        self.lidar_pose = carla.Transform(carla.Location(x=0.0,y=0.0,z=2.5),
                                         carla.Rotation(roll=0.0,pitch=0.0,yaw=-90.0))
-        self.camera_front_pose = carla.Transform(carla.Location(x=1.3,y=0.0,z=2.3),
+        self.camera_front_pose = carla.Transform(carla.Location(x=0.0,y=0.0,z=4.0),
                                         carla.Rotation(roll=0.0,pitch=0.0,yaw=0.0))
-        self.camera_rear_pose = carla.Transform(carla.Location(x=-1.3,y=0.0,z=2.3),
+        self.camera_rear_pose = carla.Transform(carla.Location(x=0.0,y=0.0,z=4.0),
                                         carla.Rotation(roll=0.0,pitch=0.0,yaw=180.0))
-        self.camera_left_pose = carla.Transform(carla.Location(x=1.3,y=0.0,z=2.3),
+        self.camera_left_pose = carla.Transform(carla.Location(x=0.0,y=0.0,z=4.0),
                                         carla.Rotation(roll=0.0,pitch=0.0,yaw=-60.0))
-        self.camera_right_pose = carla.Transform(carla.Location(x=1.3,y=0.0,z=2.3),
+        self.camera_right_pose = carla.Transform(carla.Location(x=0.0,y=0.0,z=4.0),
                                         carla.Rotation(roll=0.0,pitch=0.0,yaw=60.0))
         return
 
@@ -343,6 +362,24 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
 
         # lidar sensor data
         lidar = input_data["lidar_{}".format(vehicle_num)][1]
+
+        # 对ego LiDAR数据添加所有类型的噪声（暂时关闭）
+        # try:
+        #     from corruption.LiDAR_corruptions import (
+        #         lidar_crosstalk_noise, density_dec_global, cutout_local,
+        #         gaussian_noise, uniform_noise, impulse_noise, fov_filter
+        #     )
+        #     corrupted_lidar = lidar.copy()
+        #     corrupted_lidar = lidar_crosstalk_noise(corrupted_lidar, severity=5)
+        #     corrupted_lidar = density_dec_global(corrupted_lidar, severity=5)
+        #     corrupted_lidar = cutout_local(corrupted_lidar, severity=5)
+        #     corrupted_lidar = gaussian_noise(corrupted_lidar, severity=5)
+        #     corrupted_lidar = uniform_noise(corrupted_lidar, severity=5)
+        #     corrupted_lidar = impulse_noise(corrupted_lidar, severity=5)
+        #     corrupted_lidar = fov_filter(corrupted_lidar, severity=5)
+        #     lidar = corrupted_lidar
+        # except Exception as e:
+        #     pass
 
         # measurements
         gps = input_data["gps_{}".format(vehicle_num)][1][:2]
@@ -520,11 +557,9 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
             for vehicle in vehicles:
                 if target_id == vehicle.id:
                     cav_id = 2000 + len(self.cav)
-                    extent_z = vehicle.bounding_box.extent.z 
-                    vehicle_height = 2 * extent_z
-                    lidar_z = vehicle_height + 0.4
-                    print(f"Vehicle height: {vehicle_height:.2f}m, Lidar z: {lidar_z:.2f}m")
-                   
+                    lidar_z = 2.5  # 与ego车辆LiDAR高度一致（ego: z=2.5）
+                    print(f"Lidar z: {lidar_z:.2f}m (matched to ego)")
+                    
                     # 创建标准车载 CAV
                     new_cav = CAVUnit(
                         save_path=None,
@@ -537,7 +572,103 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
                     self.cav.append(new_cav)
                     break
         return
+    
+    def spawn_cav_near(self, step):
+        """
+        每4帧计算一次，找到距离ego最近的两辆车
+        CAV只初始化一次，之后只更新目标车辆，不重建CAV传感器
+        """
+        # 每4帧执行一次
+        if step % 4 != 0:
+            return
 
+        # 获取ego车辆
+        ego = CarlaDataProvider.get_hero_actor(hero_id=0)
+        if ego is None:
+            return
+
+        ego_loc = ego.get_location()
+
+        # 获取世界中的所有车辆
+        world = CarlaDataProvider.get_world()
+        vehicles = world.get_actors().filter('vehicle.*')
+
+        # 计算每辆车到ego的距离
+        vehicle_distances = []
+        for vehicle in vehicles:
+            # 排除ego自身
+            if vehicle.id == ego.id:
+                continue
+            vehicle_type = vehicle.type_id.lower()
+            # 排除自行车、摩托车等类型
+            if any(exclude_type in vehicle_type for exclude_type in ['bike', 'motorcycle', 'tricycle', 'cycle', 'ebike', 'scooter']):
+                continue
+            # 计算距离
+            dist = vehicle.get_transform().location.distance(ego_loc)
+            vehicle_distances.append((vehicle.id, dist, vehicle))
+
+        # 按距离排序，只保留10m以内的车辆，最多取2辆
+        vehicle_distances.sort(key=lambda x: x[1])
+        nearest_vehicles = [(vid, dist, v) for vid, dist, v in vehicle_distances if dist <= 10.0][:2]
+
+        # 第一次初始化CAV（只在step=0时）
+        if not hasattr(self, '_cav_initialized') or not self._cav_initialized:
+            self._cav_initialized = True
+            self._cav_target_ids = []
+
+            # 清理旧的CAV传感器
+            for cav in self.cav:
+                cav.cleanup()
+            self.cav = []
+
+            # 为最近的车辆创建CAVUnit
+            for vid, dist, vehicle in nearest_vehicles:
+                cav_id = 2000 + len(self.cav)
+                extent_z = vehicle.bounding_box.extent.z
+                vehicle_height = 2 * extent_z
+                lidar_z = vehicle_height + 0.4 + 1.0
+
+                new_cav = CAVUnit(
+                    save_path=None,
+                    id=cav_id,
+                    is_None=False,
+                    use_semantic=self.use_semantic
+                )
+                new_cav.setup_sensors(parent=vehicle, lidar_z=lidar_z)
+                self.cav.append(new_cav)
+                self._cav_target_ids.append(vid)
+
+        # 之后每4帧只更新目标车辆（不重建CAV，只重新attach）
+        else:
+            current_target_ids = [vid for vid, dist, vehicle in nearest_vehicles]
+            # 如果目标车辆变了，完全重建CAV（使用新id避免重复注册传感器tag）
+            if current_target_ids != self._cav_target_ids:
+                # 清理所有旧CAV传感器
+                for cav in self.cav:
+                    cav.cleanup()
+                self.cav = []
+                self._cav_target_ids = []
+
+                # 为新的目标车辆创建新的CAV（使用不同的cav_id避免tag冲突）
+                for vid, dist, vehicle in nearest_vehicles:
+                    # 使用递增的cav_id确保不重复
+                    cav_id = 2000 + len(self.cav)
+                    extent_z = vehicle.bounding_box.extent.z
+                    vehicle_height = 2 * extent_z
+                    lidar_z = vehicle_height + 0.4 + 1.0
+
+                    new_cav = CAVUnit(
+                        save_path=None,
+                        id=cav_id,
+                        is_None=False,
+                        use_semantic=self.use_semantic
+                    )
+                    new_cav.setup_sensors(parent=vehicle, lidar_z=lidar_z)
+                    self.cav.append(new_cav)
+                    self._cav_target_ids.append(vid)
+
+        return
+    
     @torch.no_grad()
     def run_step(self, input_data: dict, timestamp):
         # pdb.set_trace()
@@ -555,13 +686,21 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
         self.step += 1
 
         # spawn the rsu.
-        self.spawn_rsu(self.step)
-        self.spawn_cav(self.step)
+        # self.spawn_rsu(self.step)
+        # 动态CAV更新 - 禁用以避免tensor大小不匹配问题
+        # 可以在scenario_v2x_data准备好后再启用
+        # self.spawn_cav(self.step)
+        # if self.step > 10:
+        self.spawn_cav_near(self.step)
         rsu_data = []
         skip_frames = self.config['simulation']['skip_frames']
 
-        # If the frame is skipped. return the previous control signal.   
+        # If the frame is skipped. return the previous control signal.
+        # 但如果 V2X 刹车保持激活，中间帧也要刹车减速
         if self.step % skip_frames != 0 and self.step > skip_frames:
+            if getattr(self.infer, '_v2x_brake_active', False):
+                # V2X 刹车保持期间，中间帧也用 prev_control（已含刹车信号）
+                return self.infer.prev_control
             return self.infer.prev_control
         
         # capture a list of sensor data from rsu
@@ -569,23 +708,66 @@ class PnP_Agent(autonomous_agent.AutonomousAgent):
             # RSU data
             for rsu_sensor in self.rsu:
                 if rsu_sensor is not None:
-                    print(f"rsu取前缓存 :{rsu_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    # print(f"rsu取前缓存 :{rsu_sensor.sensor_interface._new_data_buffers.qsize()}")
+                    data = None
                     while rsu_sensor.sensor_interface._new_data_buffers.qsize() > 1:
                         data = rsu_sensor.tick()
-                    print(f"rsu取后缓存 :{rsu_sensor.sensor_interface._new_data_buffers.qsize()}")
-                    rsu_data.append(rsu_sensor.process(data, is_train=True))
-                else:
-                    rsu_data.append(None)
-            # CAV data
+                    if data is not None:
+                        # RSU数据不加噪声（根据用户要求）
+                        rsu_data.append(rsu_sensor.process(data, is_train=True))
+                    else:
+                        rsu_data.append(None)
+            # CAV data - 确保所有CAV数据都有效才添加
+            min_buffer_size = 2  # 需要至少2个数据帧才能处理
+            valid_cav_count = 0
             for cav_sensor in self.cav:
                 if cav_sensor is not None:
-                    print(f"cav取前缓存 :{cav_sensor.sensor_interface._new_data_buffers.qsize()}")
-                    while cav_sensor.sensor_interface._new_data_buffers.qsize() > 1:
-                        data = cav_sensor.tick()
-                    print(f"cav取后缓存 :{cav_sensor.sensor_interface._new_data_buffers.qsize()}")
-                    rsu_data.append(cav_sensor.process(data, is_train=True))
-                else:
-                    rsu_data.append(None)
+                    # 检查缓冲区是否有足够的数据
+                    buffer_size = cav_sensor.sensor_interface._new_data_buffers.qsize()
+                    if buffer_size >= min_buffer_size:
+                        while cav_sensor.sensor_interface._new_data_buffers.qsize() > 1:
+                            data = cav_sensor.tick()
+                        
+                        # 对CAV数据添加所有类型的噪声（暂时关闭）
+                        # try:
+                        #     from corruption.LiDAR_corruptions import (
+                        #         lidar_crosstalk_noise, density_dec_global, cutout_local,
+                        #         gaussian_noise, uniform_noise, impulse_noise, fov_filter
+                        #     )
+                        #     lidar_key = f"cav_{cav_sensor.id}_lidar"
+                        #     if lidar_key in data:
+                        #         lidar_data = data[lidar_key]
+                        #         if isinstance(lidar_data, tuple) and len(lidar_data) >= 2:
+                        #             timestamp, pointcloud = lidar_data[0], lidar_data[1]
+                        #             corrupted_pointcloud = pointcloud.copy()
+                        #             corrupted_pointcloud = lidar_crosstalk_noise(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = density_dec_global(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = cutout_local(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = gaussian_noise(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = uniform_noise(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = impulse_noise(corrupted_pointcloud, severity=5)
+                        #             corrupted_pointcloud = fov_filter(corrupted_pointcloud, severity=5)
+                        #             data[lidar_key] = (timestamp, corrupted_pointcloud)
+                        # except Exception as e:
+                        #     pass
+                        
+                        processed_data = cav_sensor.process(data, is_train=True)
+                        if processed_data is not None:
+                            rsu_data.append(processed_data)
+                            valid_cav_count += 1
+                        # else:
+                        #     rsu_data.append(None)
+                    # else:
+                    #     # 缓冲区数据不够，跳过这个CAV
+                    #     rsu_data.append(None)
+                # else:
+                #     rsu_data.append(None)
+            
+            # 如果CAV数量变化导致rsu_data长度不一致，需要调整
+            # 确保要么所有CAV都有效，要么返回空列表
+            if valid_cav_count > 0 and valid_cav_count != len(self.cav):
+                # 有些CAV数据还没准备好，只保留有效的
+                pass  # 继续处理已有的数据
 
             # 兜底对齐：如果你后端的 MotionNet 严格要求 rsu_data 必须是固定长度（比如必须传2个），
             # 如果没找到那么多车，用 None 补齐

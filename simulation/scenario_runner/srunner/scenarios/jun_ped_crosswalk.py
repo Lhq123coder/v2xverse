@@ -3,6 +3,7 @@
 import math
 import random
 import json
+import operator
 import carla
 import py_trees
 import numpy as np
@@ -115,6 +116,12 @@ class JunPedCrossWalk(BasicScenario):
         self.other_actors.append(self.occludee)
         if self.occludee:
             self.scenario_v2x_data['vehcile_id'][2] = self.occludee.id
+            # walker 必须有 controller.ai.walker 才能通过 apply_control 移动
+            if isinstance(self.occludee, carla.Walker):
+                walker_controller_bp = CarlaDataProvider.get_world().get_blueprint_library().find('controller.ai.walker')
+                self.occludee_controller = CarlaDataProvider.get_world().spawn_actor(walker_controller_bp, carla.Transform(), self.occludee)
+                self.occludee_controller.start()
+                self.other_actors.append(self.occludee_controller)
             # print(f"  - 已生成 {self.occludee.type_id}  (内置id: {self.occludee.id})")
             # self.occlusion_pairs.append(self.occludee.id)
         else:
@@ -152,7 +159,15 @@ class JunPedCrossWalk(BasicScenario):
         # self.occludee.set_transform(occludee_new_point.transform)
         # self.world.tick() # 应用所有生成指令
 
-        print("====== JunLeftStraight 场景生成完毕 ======")
+        # 在 _initialize_actors 中立即设置 ego 初速度，确保 ego 一开始就在移动
+        ego = self.ego_vehicles[0]
+        ego_transform = ego.get_transform()
+        ego_yaw = ego_transform.rotation.yaw * (math.pi / 180)
+        vx = math.cos(ego_yaw) * 7.0
+        vy = math.sin(ego_yaw) * 7.0
+        ego.set_target_velocity(carla.Vector3D(vx, vy, 0))
+
+        print("====== JunPedCrossWalk 场景生成完毕 ======")
     
     def _create_behavior(self):
         """
@@ -162,18 +177,21 @@ class JunPedCrossWalk(BasicScenario):
 
         print(f"occludee 当前速度: {self.occludee_speed}")
 
+        # 触发条件：ego 距离 occludee < trigger_distance 时，自行车才开始移动
+        trigger_distance = 15.0  # ego 距自行车 20m 内时触发
+        wait_for_ego_trigger = InTriggerDistanceToVehicle(
+            self.ego_vehicles[0],
+            self.occludee,
+            trigger_distance,
+            comparison_operator=operator.lt,
+            name="WaitForEgoNearOccludee"
+        )
+        print(f"  - 触发距离: ego 距 occludee < {trigger_distance}m 时自行车开始移动")
+
         # occludee 定义立即设置初始速度的行为
         set_init_speed_occludee = SetInitSpeed(
             self.occludee,
             self.occludee_speed)
-        # occluder 定义立即设置初始速度的行为
-        # set_init_speed_occluder = SetInitSpeed(
-        #     self.occluder,
-        #     self.occluder_speed)
-        # ego 定义立即设置初始速度的行为
-        set_init_speed_ego = SetInitSpeed(
-            self.ego_vehicles[0],
-            5)
 
         # 行为: 让被遮挡车辆沿着预定轨迹行驶
         move_occludee_actor = WaypointFollower(
@@ -182,32 +200,29 @@ class JunPedCrossWalk(BasicScenario):
             plan=self.scenario_v2x_data['occludee_trace'],
             blackboard_queue_name=None,
             avoid_collision=False)
-        
+
         # move_occluder_actor = WaypointFollower(
         #     self.occluder,
         #     target_speed = self.occluder_speed,
         #     plan=self.scenario_v2x_data['occluder_trace'],
         #     blackboard_queue_name=None,
         #     avoid_collision=False)
-        
+
         root = py_trees.composites.Parallel(
-            name="JunLeftStraight",
+            name="JunPedCrossWalk",
             policy=py_trees.common.ParallelPolicy.SUCCESS_ON_ALL)
         # occluder_sequence = py_trees.composites.Sequence("occluder_sequence")
         occludee_sequence = py_trees.composites.Sequence("occludee_sequence")
-        ego_sequence = py_trees.composites.Sequence("ego_sequence")
-        
+
 
         # 将并行节点添加到主序列中
-        
+
         # occluder_sequence.add_child(set_init_speed_occluder)
         # occluder_sequence.add_child(set_init_speed_ego)
         # occluder_sequence.add_child(move_occluder_actor)
 
-        ego_sequence.add_child(set_init_speed_ego)
-        # ego_sequence.add_child(Idle())
-        
-        # occludee_sequence.add_child(wait_for_ego_trigger_point)
+        # occludee_sequence: 先等 ego 靠近，再启动自行车
+        occludee_sequence.add_child(wait_for_ego_trigger)
         occludee_sequence.add_child(set_init_speed_occludee)
         occludee_sequence.add_child(move_occludee_actor)
         # '''
@@ -217,12 +232,12 @@ class JunPedCrossWalk(BasicScenario):
             npc_speed = npc_data['speed']
             npc_trace = npc_data['trace']
             npc_endPo = npc_data['end_point']
-            
+
             npc_seq = py_trees.composites.Sequence(f"npc_{npc_actor.id}_sequence")
-            
+
             # 1. 设置 NPC 的初始速度
             npc_seq.add_child(SetInitSpeed(npc_actor, npc_speed))
-            
+
             # 2. 使用 WaypointFollower 让 NPC 沿着特定的 Trace 行驶
             npc_seq.add_child(WaypointFollower(
                 npc_actor,
@@ -239,13 +254,11 @@ class JunPedCrossWalk(BasicScenario):
             # ))
             # 3. 轨迹走完后，踩满刹车停车 (brake=1.0)
             npc_seq.add_child(StopVehicle(npc_actor, 5.0))
-            
+
             # 将该 NPC 的序列添加到并行的 root 节点中
             root.add_child(npc_seq)
         # ===============================================================
         # '''
-        root.add_child(ego_sequence)
-        # root.add_child(occluder_sequence)
         root.add_child(occludee_sequence)
         # 添加一个空闲行为，以防上述行为提前结束
         # sequence.add_child(Idle())

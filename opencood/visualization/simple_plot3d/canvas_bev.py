@@ -225,6 +225,7 @@ class Canvas_BEV(object):
         # At least 1 corner in canvas to draw.
         valid_mask = valid_mask.sum(axis=1) > 0
         bev_corners_canvas = bev_corners_canvas[valid_mask]
+        colors = colors[valid_mask]
         if texts is not None:
             texts = np.array(texts)[valid_mask]
 
@@ -233,7 +234,7 @@ class Canvas_BEV(object):
         idx_draw_pairs = [(0, 1), (1, 2), (2, 3), (3, 0)]
         for i, (color, curr_box_corners) in enumerate(
                 zip(colors.tolist(), bev_corners_canvas)):
-                
+
             curr_box_corners = curr_box_corners.astype(np.int32)
             for start, end in idx_draw_pairs:
                 self.canvas = cv2.line(self.canvas,
@@ -481,6 +482,7 @@ class Canvas_BEV_heading_right(object):
         # At least 1 corner in canvas to draw.
         valid_mask = valid_mask.sum(axis=1) > 0
         bev_corners_canvas = bev_corners_canvas[valid_mask]
+        colors = colors[valid_mask]
         if texts is not None:
             texts = np.array(texts)[valid_mask]
 
@@ -489,7 +491,7 @@ class Canvas_BEV_heading_right(object):
         idx_draw_pairs = [(0, 1), (1, 2), (2, 3), (3, 0)]
         for i, (color, curr_box_corners) in enumerate(
                 zip(colors.tolist(), bev_corners_canvas)):
-                
+
             curr_box_corners = curr_box_corners.astype(np.int32)
             for start, end in idx_draw_pairs:
                 # Notice Difference Here
@@ -509,3 +511,47 @@ class Canvas_BEV_heading_right(object):
                                           box_text_size,
                                           color=color,
                                           thickness=box_line_thickness)
+
+    def draw_agent_marker(self, x, y, yaw, color=(255, 255, 0), label=None, size=8):
+        """
+        Draw an agent marker (triangle arrow) indicating position and heading.
+
+        Args:
+            x, y: Agent position in world coordinates (meters)
+            yaw: Agent heading angle (radians, world frame)
+            color: RGB tuple for marker color
+            label: Optional text label for the marker
+            size: Size of the marker triangle
+        """
+        # Convert world coords to canvas coords
+        coords, valid = self.get_canvas_coords(np.array([[x, y]]))
+        if not valid[0]:
+            return
+
+        cx, cy = int(coords[0, 0]), int(coords[0, 1])
+
+        # Draw triangle pointing in the direction of yaw
+        yaw_in_canvas = yaw
+        if self.left_hand:
+            yaw_in_canvas = -yaw
+
+        # Calculate triangle points (tip at front)
+        dx = size * np.cos(yaw_in_canvas)
+        dy = -size * np.sin(yaw_in_canvas)
+
+        # Triangle points
+        tip = (int(cx + dx), int(cy + dy))
+        left = (int(cx - dx * 0.5 + dy * 0.5), int(cy - dy * 0.5 - dx * 0.5))
+        right = (int(cx - dx * 0.5 - dy * 0.5), int(cy - dy * 0.5 + dx * 0.5))
+
+        # Draw triangle
+        triangle = np.array([tip, left, right], dtype=np.int32)
+        cv2.drawContours(self.canvas, [triangle], 0, color, -1)
+
+        # Draw border
+        cv2.drawContours(self.canvas, [triangle], 0, (255, 255, 255), 1)
+
+        # Draw label if provided
+        if label is not None:
+            cv2.putText(self.canvas, label, (cx - size, cy - size - 5),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)

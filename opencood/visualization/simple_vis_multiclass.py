@@ -7,7 +7,7 @@ from opencood.tools.inference_utils import get_cav_box
 import opencood.visualization.simple_plot3d.canvas_3d as canvas_3d
 import opencood.visualization.simple_plot3d.canvas_bev as canvas_bev
 
-def visualize(infer_result, pcd, pc_range, save_path, method='3d', left_hand=False):
+def visualize(infer_result, pcd, pc_range, save_path, method='3d', left_hand=False, pred_color=None):
         """
         Visualize the prediction, ground truth with point cloud together.
         They may be flipped in y axis. Since carla is left hand coordinate, while kitti is right hand.
@@ -70,7 +70,14 @@ def visualize(infer_result, pcd, pc_range, save_path, method='3d', left_hand=Fal
 
         if pred_box_tensor is not None:
             pred_box_np = pred_box_tensor.cpu().numpy()
-            pred_name = ['pred'] * pred_box_np.shape[0]
+            agent_label = infer_result.get("agent_label", None)
+            if agent_label is not None:
+                if isinstance(agent_label, list):
+                    pred_name = agent_label
+                else:
+                    pred_name = [agent_label] * pred_box_np.shape[0]
+            else:
+                pred_name = ['pred'] * pred_box_np.shape[0]
 
             score = infer_result.get("score_tensor", None)
             if score is not None:
@@ -126,7 +133,10 @@ def visualize(infer_result, pcd, pc_range, save_path, method='3d', left_hand=Fal
                 if gt_box_tensor is not None and (mode=='gt' or mode=='gt+pred'):
                     canvas.draw_boxes(gt_box_np,colors=(0,255,0))  #  , texts=gt_name
                 if pred_box_tensor is not None and (mode=='pred' or mode=='gt+pred'):
-                    canvas.draw_boxes(pred_box_np, colors=(255,0,0))  #  , texts=pred_name
+                    if pred_color is not None:
+                        canvas.draw_boxes(pred_box_np, colors=pred_color, texts=pred_name)
+                    else:
+                        canvas.draw_boxes(pred_box_np, colors=(255,0,0), texts=pred_name)
 
                 # heterogeneous
                 lidar_agent_record = infer_result.get("lidar_agent_record", None)
@@ -148,7 +158,10 @@ def visualize(infer_result, pcd, pc_range, save_path, method='3d', left_hand=Fal
                 if gt_box_tensor is not None and (mode=='gt' or mode=='gt+pred'):
                     canvas.draw_boxes(gt_box_np,colors=(0,255,0)) #  , texts=gt_name
                 if pred_box_tensor is not None and (mode=='pred' or mode=='gt+pred'):
-                    canvas.draw_boxes(pred_box_np, colors=(255,0,0)) #  , texts=pred_name
+                    if pred_color is not None:
+                        canvas.draw_boxes(pred_box_np, colors=pred_color, texts=pred_name)
+                    else:
+                        canvas.draw_boxes(pred_box_np, colors=(255,0,0)) #  , texts=pred_name
 
                 # heterogeneous
                 lidar_agent_record = infer_result.get("lidar_agent_record", None)

@@ -499,6 +499,8 @@ class RouteScenario(BasicScenario):
         """
         draw waypoints coordinates from self.route
         """
+        import matplotlib
+        matplotlib.use('Agg')
         fig = plt.figure(dpi=400)
         colors = ['tab:red','tab:blue','tab:orange', 'tab:purple','tab:green']
         center_x = self.route[0][0][0].location.x
@@ -540,11 +542,12 @@ class RouteScenario(BasicScenario):
 
         # 生成冲突场景前的位置
         elevate_waypoint = world.get_map().get_waypoint(trajectory[0][0])
-        elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 5)
+        elevate_waypoint_refresh = get_waypoint_before_distance(elevate_waypoint, 7)
         print("ego位置更新:{}".format(elevate_waypoint_refresh.transform))
-        scenario_trigger_position = get_waypoint_before_distance(elevate_waypoint, 5)
+        # scenario_trigger_position = get_waypoint_before_distance(elevate_waypoint, 5)
         # scenario_trigger_position = elevate_waypoint_refresh
-        self.scenario_v2x_data['trigger_position'] = scenario_trigger_position.transform
+        self.scenario_v2x_data['trigger_position_one'] = elevate_waypoint_refresh.transform
+        self.scenario_v2x_data['trigger_position_two'] = elevate_waypoint.transform
         print("场景 一阶段 触发点:{}".format(elevate_waypoint_refresh.transform))
         trajectory[0][0] = elevate_waypoint_refresh.transform.location
         gps_route=[]
@@ -565,7 +568,8 @@ class RouteScenario(BasicScenario):
                                                                 # project_to_road=True,
                                                                 lane_type=carla.LaneType.Any,) # 场景开始位置
                 
-                occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = int(self.scenario_v2x_data['occluder_speed']))  #  起始位置
+                # occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = int(self.scenario_v2x_data['occluder_speed']))  #  起始位置
+                occluder_previou_waypoint = get_waypoint_before_distance(occluder_waypoint, distance = 2) 
                 occluder_previou_waypoint = occluder_waypoint
                 # world.debug.draw_point(occluder_waypoint.transform.location, size=0.2, color=carla.Color(r=255, g=255, b=0), life_time=5000.0)
                 # world.debug.draw_point(occluder_previou_waypoint.transform.location, size=0.2, color=carla.Color(r=255, g=255, b=0), life_time=5000.0)
@@ -586,7 +590,9 @@ class RouteScenario(BasicScenario):
                     self.scenario_v2x_data['occludee_trace'] = occludee_trace
                 else :
                     occludee_waypoint = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform'].location) # 静态位置
-                    occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = int(self.scenario_v2x_data['occludee_speed']))  # 动态 起始位置
+                    # occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = int(self.scenario_v2x_data['occludee_speed']))  # 动态 起始位置
+                    occludee_previou_waypoint = get_waypoint_before_distance(occludee_waypoint, distance = 2)  # 动态 起始位置
+                    self.scenario_v2x_data['occludee_transform'] = occludee_previou_waypoint.transform  # 更新
                     self.scenario_v2x_data['occludee_transform'] = occludee_previou_waypoint.transform  # 更新
                     conflict_point = self.scenario_v2x_data['conflict_point']
                     occludee_dest = world.get_map().get_waypoint(self.scenario_v2x_data['occludee_transform_end'].location) # 终点位置
@@ -730,7 +736,7 @@ class RouteScenario(BasicScenario):
         # scenario_type =  self.scenario_v2x_data['id'].rsplit('_', 1)[0] # 右边开始分割
         scenario_type =  self.scenario_v2x_data['id'].split('_', 1)[0]
         # scenario_class = NUMBER_CLASS_TRANSLATION[scenario_type]
-        scenario_class = NUMBER_CLASS_TRANSLATION["Scenario2"]
+        scenario_class = NUMBER_CLASS_TRANSLATION["Scenario4"]
 
         # Create the other actors that are going to appear
         # if definition['other_actors'] is not None:
@@ -757,14 +763,15 @@ class RouteScenario(BasicScenario):
         # world.debug.draw_string(self.scenario_v2x_data['conflict_trigger_position'].location + carla.Location(z=2), scenario_type+"_2", draw_shadow=False,
         #                         color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
         
-        world.debug.draw_point(self.scenario_v2x_data['trigger_position'].location + carla.Location(z=2), size=0.2, color=carla.Color(0, 255, 255), life_time=100000)
-        world.debug.draw_string(self.scenario_v2x_data['trigger_position'].location + carla.Location(z=2), scenario_type+"_1", draw_shadow=False,
+        world.debug.draw_point(self.scenario_v2x_data['trigger_position_two'].location + carla.Location(z=2), size=0.2, color=carla.Color(0, 255, 255), life_time=100000)
+        world.debug.draw_string(self.scenario_v2x_data['trigger_position_two'].location + carla.Location(z=2), "trigger_position_one", draw_shadow=False,
                                 color=carla.Color(0, 0, 255), life_time=100000, persistent_lines=True)
+
 
         scenario_configuration = ScenarioConfiguration()
         scenario_configuration.other_actors = list_of_actor_conf_instances
         # scenario_configuration.trigger_points = [egoactor_trigger_position]
-        scenario_configuration.trigger_points = [self.scenario_v2x_data['trigger_position']]
+        scenario_configuration.trigger_points = [self.scenario_v2x_data['trigger_position_one']]
         scenario_configuration.subtype = None
         scenario_configuration.ego_vehicle = ActorConfigurationData('vehicle.lincoln.mkz_2017',
                                                                     ego_vehicles[0].get_transform(),

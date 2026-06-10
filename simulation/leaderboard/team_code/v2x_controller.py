@@ -116,7 +116,7 @@ class V2X_Controller(object):
         self.stop_sign_trigger_times = 0
 
     def run_step(
-        self, route_info
+        self, route_info, meta_data=None
     ):
         """
         Currently, we generate the desired speed according to predicted waypoints only!
@@ -131,6 +131,7 @@ class V2X_Controller(object):
             'drive_length': m,
             'drive_time': s
         }
+        meta_data: 20 * 20 * 7, 周围车辆 BEV 感知数据
         """
         speed = route_info['speed']
         # 获取规划器给出的未来路径点（一个包含多个 [x, y] 坐标的列表），并将其转换为 numpy 数组以便于进行数学计算。这些坐标是相对于车辆当前位置和朝向的。
@@ -159,27 +160,138 @@ class V2X_Controller(object):
         steer = self.turn_controller.step(angle)
         steer = np.clip(steer, -1.0, 1.0)
 
+        # 初始化刹车状态
         brake = False
-        # get desired speed according to the future waypoints
-        # 计算每个路径点到车辆当前位置的直线距离。
-        displacement = np.linalg.norm(waypoints, ord=2, axis=1)
-        # 基于上述路径点间距，计算出一个期望速度。
-        desired_speed = np.mean(np.diff(displacement)[:3]) * 5 * self.config['max_speed'] / 5
-        # v 
 
-        delta = np.clip(desired_speed - speed, 0.0, self.config['clip_delta'])
-        throttle = self.speed_controller.step(delta)
-        throttle = np.clip(throttle, 0.0, self.config['max_throttle'])
+        # 检查route_info中是否有行人检测信息
+        has_pedestrian = False
+        if route_info.get('should_brake', 0) == 1:
+            has_pedestrian = True
+        elif route_info.get('is_pedestrian_present', []) and len(route_info.get('is_pedestrian_present', [])) > 0:
+            has_pedestrian = True
 
-        if speed > desired_speed * self.config['brake_ratio']:
+        # ========== 障碍物检测和安全速度计算 ==========
+        # 如果route_info中检测到行人但没有meta_data，直接刹车
+        if has_pedestrian and meta_data is None:
             brake = True
+            desired_speed = 0.0
+            safe_dis = 0.0
+            # 紧急刹车：强制设置更激进的速度控制
+            speed = route_info.get('speed', 0)
+            if speed > 0.5:
+                # 当速度高于0.5时，强制重置throttle和brake
+                brake = True
+                desired_speed = 0.0
+        # 如果提供了meta_data，进行完整的障碍物检测
+        elif meta_data is not None:
+            # 对waypoints进行降采样，得到更密集的路径点
+            downsampled_waypoints = downsample_waypoints(waypoints)
+            
+            # 计算不同时间点的安全距离
+            d_0 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=0,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+            d_05 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=0.5,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+            d_075 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=0.75,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+            d_1 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=1,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+            d_15 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=1.5,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+            d_2 = get_max_safe_distance(
+                meta_data,
+                downsampled_waypoints,
+                t=2,
+                collision_buffer=self.collision_buffer,
+                threshold=self.detect_threshold,
+            )
+
+            d_05 = min(d_0, d_05, d_075)
+            d_1 = min(d_05, d_075, d_15, d_2)
+
+            safe_dis = min(d_05, d_1)
+            d_0 = max(0, d_0 - 2.0)
+            d_05 = max(0, d_05 - 2.0)
+            d_1 = max(0, d_1 - 2.0)
+
+            # 根据安全距离计算期望速度
+            if d_0 < max(3, speed):
+                brake = True
+                desired_speed = 0.0
+            else:
+                desired_speed = max(
+                    0,
+                    min(
+                        4 * d_05 - speed - max(0, speed - 2.5),
+                        self.config['max_speed'],
+                        2 * d_1 - 0.5 * speed - max(0, speed - 2.5),
+                    ),
+                )
+                if desired_speed < 0:
+                    desired_speed = 0.0
+            
+            # 如果检测到前方有障碍物且距离很近，则刹车
+            if brake:
+                desired_speed = 0.0
+        else:
+            # 原始的速度计算逻辑（没有障碍物检测时）
+            displacement = np.linalg.norm(waypoints, ord=2, axis=1)
+            # 基础估算：用 waypoints 间距均值
+            base_speed = np.mean(np.diff(displacement)[:8]) * 5 * self.config['max_speed'] / 5
+            # 备选估算：用总位移推算（10个 waypoint 覆盖约 2 秒）
+            displacement_speed = displacement[-1] / 2.0
+            # 当前方无障碍物且无行人时（V2X 感知已确认安全），
+            # 用 max_speed 作为上限避免模型前几帧 waypoints 不稳定导致误刹车
+            if not has_pedestrian:
+                desired_speed = max(base_speed, displacement_speed, self.config['max_speed'] * 0.7)
+            else:
+                desired_speed = max(base_speed, displacement_speed)
+            desired_speed = min(desired_speed, self.config['max_speed'])
+            safe_dis = -1.0
+        # ========== 障碍物检测结束 ==========
+
+        # 紧急刹车：强制 throttle 为 0
+        if has_pedestrian and meta_data is None:
+            throttle = 0.0
+            brake = True
+        else:
+            delta = np.clip(desired_speed - speed, 0.0, self.config['clip_delta'])
+            throttle = self.speed_controller.step(delta)
+            throttle = np.clip(throttle, 0.0, self.config['max_throttle'])
+
+            if speed > desired_speed * self.config['brake_ratio']:
+                brake = True
 
         # stop for too long, force to forward
         if self.stop_steps > 100:
             self.forced_forward_steps = 12
             self.stop_steps = 0
         if self.forced_forward_steps > 0:
-            print(f"强行前进: {self.forced_forward_steps}")
             throttle = 0.8
             brake = False
             self.forced_forward_steps -= 1
@@ -190,15 +302,15 @@ class V2X_Controller(object):
             desired_speed, angle,
             self.turn_controller._window[0], self.turn_controller._window[1], self.turn_controller._window[2], self.turn_controller._window[3], self.turn_controller._window[4]
         )
-        meta_info_2 = "stop_steps:%d" % (
-            self.stop_steps
+        meta_info_2 = "stop_steps:%d, safe_dis:%.2f" % (
+            self.stop_steps, safe_dis
         )
         meta_info = {
             1: meta_info_1,
             2: meta_info_2,
         }
         # print("<!------------------------------->")
-        # print(f"目标速度: {desired_speed}")
-        print(f"当前速度:{speed}, 是否刹车:{brake}, 期望速度: {desired_speed}")
+        print(f"目标速度: {desired_speed}")
+        print(f"当前速度: {speed}")
         # print("##################################")
         return steer, throttle, brake, meta_info
