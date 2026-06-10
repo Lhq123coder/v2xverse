@@ -915,10 +915,10 @@ class PnP_infer():
 			Use delayed/noisy CAV pose as source, but current clean ego pose as target.
 			This preserves CAV latency/localization error instead of letting noisy ego pose
 			cancel part of the offset when projecting CAV boxes into ego coordinates.
+			使用本地 3-DOF x_to_world ([x, y, roll] 弧度)，而非 6-DOF 版本。
 			"""
 			_base_tm = batch_data_perception[_cav_id]['transformation_matrix']
 			try:
-				from opencood.utils.transformation_utils import x_to_world
 				_base_np = _as_numpy_matrix(_base_tm)
 				_ego_lidar_pose = batch_data_perception['ego'].get('lidar_pose', None)
 				if _ego_lidar_pose is None:
@@ -927,9 +927,17 @@ class PnP_infer():
 					_ego_noisy_pose = _ego_lidar_pose[0].detach().cpu().numpy()
 				else:
 					_ego_noisy_pose = np.array(_ego_lidar_pose[0])
-				_ego_clean_pose = np.array(_measurement_to_opencood_pose(car_data_raw[0]['measurements']))
+				# _ego_noisy_pose: 来自 lidar_pose，格式 [-y, x, θ+π] 弧度
+				# ego_clean: 必须用相同格式，否则 x_to_world 矩阵不一致
+				_ego_meas = car_data_raw[0]['measurements']
+				_ego_clean_pose_3dof = [
+					-float(_ego_meas['lidar_pose_y']),
+					float(_ego_meas['lidar_pose_x']),
+					float(_ego_meas['theta']) + np.pi
+				]
+				# 使用本地 3-DOF x_to_world (格式 [-y, x, θ+π]，与 lidar_pose 一致)
 				_target_correction = np.linalg.solve(
-					x_to_world(_ego_clean_pose),
+					x_to_world(_ego_clean_pose_3dof),
 					x_to_world(_ego_noisy_pose)
 				)
 				_corrected_tm = np.dot(_target_correction, _base_np)
